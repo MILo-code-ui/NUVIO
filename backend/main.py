@@ -320,6 +320,68 @@ async def github_repository(name: str, request: Request):
         raise HTTPException(502, f"GitHub API error: {type(exc).__name__}")
 
 
+@app.get("/api/github/tree")
+async def github_tree(name: str, request: Request):
+    current_user(request)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        raise HTTPException(400, "Enter a repository as owner/name.")
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    try:
+        async with httpx.AsyncClient(timeout=25) as client:
+            meta_response = await client.get(f"https://api.github.com/repos/{name}", headers=headers)
+            if meta_response.status_code == 404:
+                raise HTTPException(404, "Repository not found or not public.")
+            meta_response.raise_for_status()
+            branch = meta_response.json().get("default_branch", "main")
+            tree_response = await client.get(
+                f"https://api.github.com/repos/{name}/git/trees/{branch}",
+                params={"recursive": "1"}, headers=headers
+            )
+            tree_response.raise_for_status()
+            tree_data = tree_response.json()
+        ignored = ("/node_modules/", "/vendor/", "/dist/", "/.git/")
+        files = [
+            {"path": item["path"], "size": item.get("size", 0)}
+            for item in tree_data.get("tree", [])
+            if item.get("type") == "blob"
+            and item.get("size", 0) <= 100000
+            and not any(part in f"/{item['path']}/" for part in ignored)
+        ][:100]
+        return {"repository": name, "branch": branch, "truncated": tree_data.get("truncated", False), "files": files}
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"GitHub API error: {type(exc).__name__}")
+
+
+@app.get("/api/github/file")
+async def github_file(name: str, path: str, request: Request):
+    current_user(request)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        raise HTTPException(400, "Enter a repository as owner/name.")
+    if not path or path.startswith("/") or ".." in Path(path).parts or len(path) > 240:
+        raise HTTPException(400, "Invalid repository file path.")
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.get(f"https://api.github.com/repos/{name}/contents/{path}", headers=headers)
+            if response.status_code == 404:
+                raise HTTPException(404, "File not found or not public.")
+            response.raise_for_status()
+            item = response.json()
+        if item.get("type") != "file" or item.get("encoding") != "base64":
+            raise HTTPException(400, "This item is not a supported text file.")
+        import base64
+        raw = base64.b64decode(item.get("content", ""))
+        if len(raw) > 16000:
+            raise HTTPException(413, "File is too large to preview. Choose a smaller file.")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            raise HTTPException(415, "This file is not UTF-8 text.")
+        return {"name": name, "path": path, "content": text, "html_url": item.get("html_url")}
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"GitHub API error: {type(exc).__name__}")
+
+
 @app.delete("/api/conversations/{conversation_id}")
 def delete_conversation(conversation_id: str, request: Request):
     user = current_user(request)

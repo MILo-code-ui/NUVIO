@@ -157,7 +157,7 @@ export default function App() {
   function askAboutFile() {
     if (!filePreview) return;
     const excerpt = filePreview.content.slice(0, 8000);
-    setDraft(`Please review this file from ${repo.trim()} (\${filePreview.path}). Explain its purpose, identify bugs or improvements, and suggest a safe patch.\\n\\n\`\`\`\\n\${excerpt}\\n\`\`\``);
+    setDraft(`Please review this file from ${repo.trim()} (${filePreview.path}). Explain its purpose, identify bugs or improvements, and suggest a safe patch.\n\n\`\`\`\n${excerpt}\\n\`\`\``);
     setPage("Chat");
   }
 

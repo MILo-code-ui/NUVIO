@@ -55,7 +55,10 @@ export default function App() {
   const [searchBusy, setSearchBusy] = useState(false);
   const [repo, setRepo] = useState("");
   const [repoInfo, setRepoInfo] = useState<any>(null);
+  const [repoFiles, setRepoFiles] = useState<{path:string;size:number}[]>([]);
+  const [filePreview, setFilePreview] = useState<{path:string;content:string;html_url:string} | null>(null);
   const [repoBusy, setRepoBusy] = useState(false);
+  const [fileBusy, setFileBusy] = useState(false);
   const [health, setHealth] = useState<any>(null);
 
   const active = conversations.find(c => c.id === activeId) || null;
@@ -133,9 +136,29 @@ export default function App() {
   async function inspectRepo(e: FormEvent) {
     e.preventDefault(); if (!repo.trim()) return;
     setRepoBusy(true); setError(""); setRepoInfo(null);
-    try { setRepoInfo(await request(`/github/repository?name=${encodeURIComponent(repo.trim())}`)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Could not inspect repository."); }
+    try {
+      const name = repo.trim();
+      const info = await request(`/github/repository?name=${encodeURIComponent(name)}`);
+      const tree = await request(`/github/tree?name=${encodeURIComponent(name)}`);
+      setRepoInfo(info); setRepoFiles(tree.files || []); setFilePreview(null);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not inspect repository."); }
     finally { setRepoBusy(false); }
+  }
+
+  async function openRepoFile(path: string) {
+    setFileBusy(true); setError(""); setFilePreview(null);
+    try {
+      const data = await request(`/github/file?name=${encodeURIComponent(repo.trim())}&path=${encodeURIComponent(path)}`);
+      setFilePreview(data);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load source file."); }
+    finally { setFileBusy(false); }
+  }
+
+  function askAboutFile() {
+    if (!filePreview) return;
+    const excerpt = filePreview.content.slice(0, 8000);
+    setDraft(`Please review this file from ${repo.trim()} (\${filePreview.path}). Explain its purpose, identify bugs or improvements, and suggest a safe patch.\\n\\n\`\`\`\\n\${excerpt}\\n\`\`\``);
+    setPage("Chat");
   }
 
   if (!user) return <div className="auth-screen">
@@ -189,7 +212,7 @@ export default function App() {
         <div className="composer-wrap"><form className="composer" onSubmit={e=>{e.preventDefault();sendMessage();}}><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Message NUVIO…" rows={2} /><div className="composer-foot"><span>Enter to send · Shift + Enter for a new line</span><button className="send-button" disabled={!draft.trim()||busy} aria-label="Send">↑</button></div></form><p className="disclaimer">NUVIO can make mistakes. Check important information. Never share passwords or secrets.</p></div>
       </section>}
       {page === "Web research" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⌕</span><div className="eyebrow">NUVIO RESEARCH</div><h1>Explore the open web.</h1><p>Search public web pages and open original sources.</p></div><form className="search-form" onSubmit={searchWeb}><input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="What would you like to research?" /><button className="primary-button" disabled={searchBusy}>{searchBusy?"Searching…":"Search web"}</button></form><div className="result-list">{searchResults.map(r=><article className="result-card" key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.title} ↗</a><small>{r.url}</small><p>{r.description}</p></article>)}</div><p className="fine-print">Search availability depends on the server's configured search provider.</p></section>}
-      {page === "GitHub" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⌘</span><div className="eyebrow">NUVIO DEVELOPER</div><h1>Build with GitHub.</h1><p>Inspect public repositories and ask NUVIO to help understand their code.</p></div><form className="search-form" onSubmit={inspectRepo}><input value={repo} onChange={e=>setRepo(e.target.value)} placeholder="owner/repository (e.g. facebook/react)" /><button className="primary-button" disabled={repoBusy}>{repoBusy?"Loading…":"Inspect repository"}</button></form>{repoInfo&&<article className="repo-card"><div className="repo-title"><b>{repoInfo.full_name}</b><span>{repoInfo.private?"Private":"Public"}</span></div><p>{repoInfo.description || "No description provided."}</p><div className="repo-stats">★ {repoInfo.stars} &nbsp;⑂ {repoInfo.forks} &nbsp; {repoInfo.language || "Unknown language"}</div><a href={repoInfo.html_url} target="_blank" rel="noreferrer">Open on GitHub ↗</a></article>}<div className="notice-card"><b>GitHub permissions</b><p>Public repository inspection does not require your password. Private repository access and making commits will require a secure GitHub authorization flow and your explicit approval. Never paste a personal access token into chat.</p></div></section>}
+      {page === "GitHub" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⌘</span><div className="eyebrow">NUVIO DEVELOPER</div><h1>Build with GitHub.</h1><p>Inspect public repositories, browse source files and prepare code questions for NUVIO.</p></div><form className="search-form" onSubmit={inspectRepo}><input value={repo} onChange={e=>setRepo(e.target.value)} placeholder="owner/repository (e.g. facebook/react)" /><button className="primary-button" disabled={repoBusy}>{repoBusy?"Loading…":"Inspect repository"}</button></form>{repoInfo&&<article className="repo-card"><div className="repo-title"><b>{repoInfo.full_name}</b><span>{repoInfo.private?"Private":"Public"}</span></div><p>{repoInfo.description || "No description provided."}</p><div className="repo-stats">★ {repoInfo.stars} &nbsp;⑂ {repoInfo.forks} &nbsp; {repoInfo.language || "Unknown language"}</div><a href={repoInfo.html_url} target="_blank" rel="noreferrer">Open on GitHub ↗</a></article>}{repoFiles.length>0&&<div className="file-browser"><b>Repository files</b><p>Select a source file to preview it.</p><div className="file-list">{repoFiles.map(file=><button key={file.path} onClick={()=>openRepoFile(file.path)} className={filePreview?.path===file.path?"file-selected":""}>{file.path}<small>{file.size.toLocaleString()} bytes</small></button>)}</div></div>}{fileBusy&&<p className="fine-print">Loading file…</p>}{filePreview&&<div className="file-preview"><div className="file-preview-head"><b>{filePreview.path}</b><button className="primary-button" onClick={askAboutFile}>Ask NUVIO about this file</button></div><pre>{filePreview.content}</pre></div>}<div className="notice-card"><b>GitHub permissions</b><p>NUVIO currently reads public repositories only. Private repository access and writing commits or pull requests need a dedicated GitHub App authorization and your explicit approval. Never paste a personal access token into chat.</p></div></section>}
       {page === "Projects" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">▦</span><div className="eyebrow">YOUR WORKSPACE</div><h1>Projects</h1><p>Organize coding, research and creative work in one place.</p></div><div className="notice-card"><b>Project workspaces are coming next.</b><p>Your conversations are saved to your alpha account. Dedicated project folders, attachments and shared workspaces are not enabled yet.</p></div></section>}
       {page === "Settings" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⚙</span><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>NUVIO account and service information.</p></div><div className="settings-card"><div><b>Signed in as</b><span>{user.username}</span></div><div><b>Model status</b><span>{health?.model_ready?"Connected":"Not configured"}</span></div><div><b>Web search</b><span>{health?.web_search_ready?"Available":"Not configured"}</span></div><div><b>Version</b><span>NUVIO Alpha 0.2.0</span></div><button className="secondary-button" onClick={logout}>Sign out</button></div></section>}
     </main>

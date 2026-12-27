@@ -1,4 +1,6 @@
 import hashlib
+import time
+from collections import defaultdict, deque
 import hmac
 import os
 import re
@@ -12,7 +14,8 @@ from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
@@ -30,6 +33,38 @@ MODEL_NAME = os.getenv("NUVIO_MODEL_NAME", "nuvio-0.1")
 BRAVE_KEY = os.getenv("BRAVE_SEARCH_API_KEY", "")
 
 app = FastAPI(title="NUVIO API", version="0.2.0")
+
+# Lightweight per-process abuse protection for the private alpha.
+# Use a shared limiter (for example Redis) before running multiple workers.
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
+@app.middleware("http")
+async def security_and_rate_limit(request: Request, call_next):
+    now = time.monotonic()
+    client_ip = request.client.host if request.client else "unknown"
+    is_auth = request.url.path in {
+        "/api/auth/register", "/api/auth/login", "/api/auth/logout"
+    }
+    window = 600.0 if is_auth else 60.0
+    limit = 10 if is_auth else 120
+    bucket_key = f"{client_ip}:{request.url.path}"
+    bucket = _rate_buckets[bucket_key]
+    while bucket and now - bucket[0] >= window:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Too many requests. Please wait and try again."},
+            headers={"Retry-After": str(int(window))},
+        )
+    bucket.append(now)
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_ORIGIN],

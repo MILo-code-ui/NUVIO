@@ -1,15 +1,13 @@
 import hashlib
-import time
-from collections import defaultdict, deque
 import hmac
 import os
 import re
 import secrets
 import sqlite3
 import time
+from collections import defaultdict, deque
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional
 from urllib.parse import urlparse
 
 import httpx

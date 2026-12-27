@@ -76,7 +76,7 @@ See [backend/.env.example](backend/.env.example).
 
 ## Deployment and safety requirements
 
-This is a private alpha, not a production-ready public service. Before inviting a wider group, add request rate limiting, account recovery, abuse monitoring, a persistent managed database, database backups, security testing and a privacy notice. Use HTTPS and secure cookies. Restrict hosting access and keep all credentials server-side.
+This is a private alpha, not a production-ready public service. Before inviting a wider group, replace the lightweight in-memory rate limiter with a shared production limiter, add account recovery and abuse monitoring, use a persistent managed database with backups, complete security testing and publish a privacy notice. Use HTTPS and secure cookies. Restrict hosting access and keep all credentials server-side.
 
 SQLite is suitable for local development only. A hosted container may lose its database file when it restarts or redeploys. Move to a managed persistent database before relying on friend accounts and conversation history.
 

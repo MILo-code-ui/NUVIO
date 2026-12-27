@@ -47,6 +47,8 @@ async def security_and_rate_limit(request: Request, call_next):
     window = 600.0 if is_auth else 60.0
     limit = 10 if is_auth else 120
     bucket_key = f"{client_ip}:{request.url.path}"
+    if bucket_key not in _rate_buckets and len(_rate_buckets) >= 10000:
+        _rate_buckets.pop(next(iter(_rate_buckets)))
     bucket = _rate_buckets[bucket_key]
     while bucket and now - bucket[0] >= window:
         bucket.popleft()
@@ -99,6 +101,7 @@ def initialize_database():
             salt BLOB NOT NULL, password_hash BLOB NOT NULL,
             created_at INTEGER NOT NULL
         )""")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE)")
         conn.execute("""CREATE TABLE IF NOT EXISTS conversations (
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
             title TEXT NOT NULL, messages TEXT NOT NULL,
@@ -390,7 +393,14 @@ async def github_file(name: str, path: str, request: Request):
     current_user(request)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
         raise HTTPException(400, "Enter a repository as owner/name.")
-    if not path or path.startswith("/") or ".." in Path(path).parts or len(path) > 240:
+    if (
+        not path
+        or path.startswith("/")
+        or "\\" in path
+        or ".." in Path(path).parts
+        or len(path) > 240
+        or not re.fullmatch(r"[A-Za-z0-9_.@+-]+(?:/[A-Za-z0-9_.@+-]+)*", path)
+    ):
         raise HTTPException(400, "Invalid repository file path.")
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
     try:

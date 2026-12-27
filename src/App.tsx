@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 type User = { username: string };
 type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number; sources?: { title: string; url: string }[] };
@@ -110,16 +111,17 @@ export default function App() {
     try {
       if (!conversation) {
         const created = await request("/conversations", { method: "POST", body: JSON.stringify({ title: content.slice(0, 55) }) });
-        conversation = created.conversation;
-        setConversations(prev => [conversation!, ...prev]); setActiveId(conversation.id);
+        conversation = created.conversation as Conversation;
+        setConversations(prev => [conversation as Conversation, ...prev]); setActiveId((conversation as Conversation).id);
       }
+      const currentConversation = conversation as Conversation;
       const userMessage: ChatMessage = { role: "user", content, createdAt: Date.now() };
-      const optimistic = { ...conversation, title: conversation.messages.length ? conversation.title : content.slice(0, 55), messages: [...conversation.messages, userMessage], updatedAt: Date.now() };
+      const optimistic: Conversation = { ...currentConversation, title: currentConversation.messages.length ? currentConversation.title : content.slice(0, 55), messages: [...currentConversation.messages, userMessage], updatedAt: Date.now() };
       setConversations(prev => [optimistic, ...prev.filter(c => c.id !== optimistic.id)]);
       setBusy(true);
-      const data = await request("/chat", { method: "POST", body: JSON.stringify({ conversation_id: conversation.id, message: content }) });
+      const data = await request("/chat", { method: "POST", body: JSON.stringify({ conversation_id: currentConversation.id, message: content }) });
       const answer: ChatMessage = { role: "assistant", content: data.answer, createdAt: Date.now(), sources: data.sources || [] };
-      setConversations(prev => prev.map(c => c.id === conversation!.id ? { ...c, messages: [...c.messages, answer], updatedAt: Date.now() } : c));
+      setConversations(prev => prev.map(c => c.id === currentConversation.id ? { ...c, messages: [...c.messages, answer], updatedAt: Date.now() } : c));
     } catch (e) {
       setError(e instanceof Error ? e.message : "The assistant could not respond.");
     } finally { setBusy(false); }

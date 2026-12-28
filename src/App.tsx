@@ -225,7 +225,7 @@ export default function App() {
     </aside>
     {sidebarOpen && <button className="scrim" onClick={()=>setSidebarOpen(false)} aria-label="Close menu" />}
     <main className="main">
-      <header className="topbar"><button className="icon-button mobile-only" onClick={()=>setSidebarOpen(true)}>☰</button><span>{page === "Chat" ? (active?.title || "New conversation") : page}</span><div className="alpha-pill"><i /> PRIVATE ALPHA</div></header>
+      <header className="topbar"><button className="icon-button mobile-only" onClick={()=>setSidebarOpen(true)} aria-label="Open navigation">☰</button><div className="topbar-title"><span>{page === "Chat" ? (active?.title || "New conversation") : page}</span><small>{page === "Chat" ? "Your ideas, in progress" : "NUVIO workspace"}</small></div><div className="topbar-actions">{page === "Chat" && <button className="topbar-new-chat" onClick={newChat}>＋ <span>New chat</span></button>}<div className="alpha-pill"><i /> PRIVATE ALPHA</div></div></header>
       {error && <div className="global-error">{error}<button onClick={()=>setError("")}>Dismiss</button></div>}
       {page === "Chat" && <section className="chat-layout">
         <div className="chat-scroll">

@@ -40,6 +40,7 @@ const starters = [
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "register">("register");
+  const [showAuth, setShowAuth] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
@@ -162,6 +163,30 @@ export default function App() {
     setDraft(`Please review this file from ${repo.trim()} (${filePreview.path}). Explain its purpose, identify bugs or improvements, and suggest a safe patch.\n\n\`\`\`\n${excerpt}\n\`\`\``);
     setPage("Chat");
   }
+
+  if (!user && !showAuth) return <div className="landing-page">
+    <div className="landing-orb landing-orb-one" /><div className="landing-orb landing-orb-two" />
+    <header className="landing-nav"><Logo /><nav><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a></nav><button className="landing-signin" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Sign in <span>↗</span></button></header>
+    <main className="landing-main">
+      <div className="landing-kicker"><span className="live-dot" /> A NEW KIND OF AI WORKSPACE <span className="kicker-line" /></div>
+      <h1>Make room for<br/><span>what’s next.</span></h1>
+      <p className="landing-subtitle">One thoughtful space to explore ideas, research the web, learn new things and bring your projects to life.</p>
+      <div className="landing-actions"><button className="landing-primary" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Enter NUVIO <span>→</span></button><a className="landing-secondary" href="#capabilities">Explore what you can do <span>↓</span></a></div>
+      <div className="landing-preview">
+        <div className="preview-top"><div className="preview-brand"><Logo small /></div><div className="preview-status"><i/> YOUR CREATIVE SPACE</div></div>
+        <div className="preview-content"><div className="preview-side"><span className="preview-side-logo">◇</span><i/><i/><i/><i/></div><div className="preview-center"><span className="preview-overline">A LITTLE MORE POSSIBLE</span><b>Where will your<br/><em>curiosity</em> take you?</b><div className="preview-prompt"><span>Ask, imagine, build…</span><span className="preview-send">↑</span></div><div className="preview-chips"><span>⌘ &nbsp; Code</span><span>⌕ &nbsp; Research</span><span>∑ &nbsp; Learn</span></div></div></div>
+      </div>
+      <div className="landing-scroll-note"><span/> SCROLL TO EXPLORE <span/></div>
+    </main>
+    <section className="landing-capabilities" id="capabilities"><div className="section-intro"><span className="eyebrow">ONE WORKSPACE. MANY DIRECTIONS.</span><h2>From first thought<br/>to <span>finished work.</span></h2><p>Bring your questions and your curiosity. NUVIO gives you a focused place to make progress.</p></div><div className="capability-grid">
+      <article><span>⌘</span><small>01 / BUILD</small><h3>Code with clarity.</h3><p>Explore repositories, understand source files and work through coding problems.</p></article>
+      <article><span>⌕</span><small>02 / DISCOVER</small><h3>Research deeper.</h3><p>Explore public web information and follow sources back to where they began.</p></article>
+      <article><span>∑</span><small>03 / LEARN</small><h3>Keep learning.</h3><p>Break down difficult ideas, practice new skills and follow your questions.</p></article>
+      <article><span>✳</span><small>04 / CREATE</small><h3>Make it real.</h3><p>Shape ideas into plans, drafts and projects—one step at a time.</p></article>
+    </div></section>
+    <section className="landing-bottom" id="how-it-works"><span className="eyebrow">YOUR NEXT IDEA STARTS HERE</span><h2>Curiosity has<br/><span>a place to go.</span></h2><button className="landing-primary" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Get started with NUVIO <span>→</span></button><p>NUVIO is in private alpha. Features are still being developed.</p></section>
+    <footer className="landing-footer"><Logo small/><span>© 2026 NUVIO · Built for curious minds.</span><a href="https://github.com/MILo-code-ui/NUVIO" target="_blank" rel="noreferrer">View on GitHub ↗</a></footer>
+  </div>;
 
   if (!user) return <div className="auth-screen">
     <div className="auth-glow" />

@@ -1,4 +1,6 @@
+import base64
 import hashlib
+import json
 import hmac
 import os
 import re

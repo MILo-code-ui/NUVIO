@@ -7,7 +7,9 @@ type Conversation = { id: string; title: string; messages: ChatMessage[]; update
 type SearchResult = { title: string; url: string; description: string };
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_ENABLED = Boolean(API) || import.meta.env.DEV;
 const request = async (path: string, init: RequestInit = {}) => {
+  if (!API_ENABLED) throw new Error("The NUVIO backend is not configured. Set VITE_API_URL to your backend URL and rebuild the frontend.");
   const response = await fetch(`${API}/api${path}`, {
     ...init,
     credentials: "include",
@@ -67,6 +69,10 @@ export default function App() {
   const messages = active?.messages || [];
 
   useEffect(() => {
+    if (!API_ENABLED) {
+      setHealth({ status: "offline" });
+      return;
+    }
     request("/auth/me").then(data => setUser(data.user || null)).catch(() => setUser(null));
     request("/health").then(setHealth).catch(() => setHealth({ status: "offline" }));
   }, []);
@@ -195,11 +201,12 @@ export default function App() {
       <div className="eyebrow">PRIVATE ALPHA</div>
       <h1>{authMode === "register" ? "Your space to explore." : "Welcome back."}</h1>
       <p className="muted">One AI workspace for ideas, research and building.</p>
+      {!API_ENABLED && <div className="error-banner">Account access is unavailable until the NUVIO backend is configured. Set <code>VITE_API_URL</code> for the Pages deployment and rebuild.</div>}
       <form onSubmit={authenticate} className="auth-form">
         <label>Username<input value={username} onChange={e=>setUsername(e.target.value)} minLength={3} maxLength={24} autoComplete="username" required placeholder="Choose a username" /></label>
         <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={10} autoComplete={authMode === "register" ? "new-password" : "current-password"} required placeholder="At least 10 characters" /></label>
         {authError && <div className="error-banner">{authError}</div>}
-        <button className="primary-button full" disabled={authBusy}>{authBusy ? "Please wait…" : authMode === "register" ? "Create alpha account" : "Sign in"}</button>
+        <button className="primary-button full" disabled={authBusy || !API_ENABLED}>{authBusy ? "Please wait…" : authMode === "register" ? "Create alpha account" : "Sign in"}</button>
       </form>
       <button className="text-button" onClick={()=>{setAuthMode(authMode==="register"?"login":"register");setAuthError("");}}>
         {authMode === "register" ? "Already have an account? Sign in" : "New to NUVIO? Create an account"}

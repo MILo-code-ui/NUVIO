@@ -5,6 +5,13 @@ type User = { username: string };
 type ChatMessage = { role: "user" | "assistant"; content: string; createdAt: number; sources?: { title: string; url: string }[] };
 type Conversation = { id: string; title: string; messages: ChatMessage[]; updatedAt: number };
 type SearchResult = { title: string; url: string; description: string };
+type ModelOption = { id: string; name: string; category: "Main" | "Bonus"; level: string; description: string; bonus: boolean; vision: boolean; available: boolean; premium_available: boolean };
+const fileToDataUrl = (file: File) => new Promise<string>((resolve,reject) => {
+  const reader = new FileReader();
+  reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read image."));
+  reader.onerror = () => reject(new Error("Could not read image."));
+  reader.readAsDataURL(file);
+});
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const API_ENABLED = Boolean(API) || import.meta.env.DEV;
@@ -64,6 +71,10 @@ export default function App() {
   const [repoBusy, setRepoBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const [health, setHealth] = useState<any>(null);
+  const [modelCatalog, setModelCatalog] = useState<ModelOption[]>([]);
+  const [selectedModel, setSelectedModel] = useState("nuvio-core");
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [planStatus, setPlanStatus] = useState("free");
 
   const active = conversations.find(c => c.id === activeId) || null;
   const messages = active?.messages || [];
@@ -82,6 +93,10 @@ export default function App() {
     request("/conversations").then(data => {
       setConversations(data.conversations || []);
       if (data.conversations?.length) setActiveId(data.conversations[0].id);
+    }).catch(e => setError(e.message));
+    request("/models").then(data => {
+      setModelCatalog(data.models || []);
+      setPlanStatus(data.plan || "free");
     }).catch(e => setError(e.message));
   }, [user]);
 
@@ -111,7 +126,8 @@ export default function App() {
   }
 
   async function sendMessage(text = draft) {
-    const content = text.trim();
+    const imagesToSend = [...selectedImages];
+    const content = text.trim() || (imagesToSend.length ? "Please analyze the attached image(s)." : "");
     if (!content || busy) return;
     setDraft(""); setError(""); setPage("Chat");
     let conversation = active;
@@ -126,9 +142,29 @@ export default function App() {
       const optimistic: Conversation = { ...currentConversation, title: currentConversation.messages.length ? currentConversation.title : content.slice(0, 55), messages: [...currentConversation.messages, userMessage], updatedAt: Date.now() };
       setConversations(prev => [optimistic, ...prev.filter(c => c.id !== optimistic.id)]);
       setBusy(true);
-      const data = await request("/chat", { method: "POST", body: JSON.stringify({ conversation_id: currentConversation.id, message: content }) });
-      const answer: ChatMessage = { role: "assistant", content: data.answer, createdAt: Date.now(), sources: data.sources || [] };
-      setConversations(prev => prev.map(c => c.id === currentConversation.id ? { ...c, messages: [...c.messages, answer], updatedAt: Date.now() } : c));
+      const answers: ChatMessage[] = [];
+      if (imagesToSend.length) {
+        for (let index = 0; index < imagesToSend.length; index++) {
+          const file = imagesToSend[index];
+          if (!file.type.startsWith("image/")) throw new Error("Only image files can be attached.");
+          if (file.size > 8 * 1024 * 1024) throw new Error("Each image must be smaller than 8 MB.");
+          const dataUrl = await fileToDataUrl(file);
+          const encoded = dataUrl.split(",", 2)[1];
+          const imageResult = await request("/chat/image", { method: "POST", body: JSON.stringify({
+            conversation_id: currentConversation.id,
+            prompt: index === 0 ? content : "Please analyze this additional image in the context of my previous question.",
+            model_id: selectedModel,
+            mime_type: file.type,
+            image_base64: encoded
+          }) });
+          answers.push({ role: "assistant", content: imageResult.answer, createdAt: Date.now() });
+        }
+        setSelectedImages([]);
+      } else {
+        const data = await request("/chat", { method: "POST", body: JSON.stringify({ conversation_id: currentConversation.id, message: content, model_id: selectedModel }) });
+        answers.push({ role: "assistant", content: data.answer, createdAt: Date.now(), sources: data.sources || [] });
+      }
+      setConversations(prev => prev.map(c => c.id === currentConversation.id ? { ...c, messages: [...c.messages, ...answers], updatedAt: Date.now() } : c));
     } catch (e) {
       setError(e instanceof Error ? e.message : "The assistant could not respond.");
     } finally { setBusy(false); }
@@ -220,8 +256,8 @@ export default function App() {
       <div className="sidebar-head"><Logo /><button className="icon-button mobile-only" onClick={()=>setSidebarOpen(false)}>×</button></div>
       <button className="new-chat" onClick={newChat}><span>＋</span> New conversation</button>
       <div className="side-label">WORKSPACE</div>
-      {["Chat","Web research","GitHub","Projects","Settings"].map((item,i)=><button key={item} className={`nav-item ${page===item?"selected":""}`} onClick={()=>{setPage(item);setSidebarOpen(false);setError("");}}>
-        <span className="nav-icon">{["◉","⌕","⌘","▦","⚙"][i]}</span>{item}
+      {["Chat","Web research","GitHub","Projects","Plans","Settings"].map((item,i)=><button key={item} className={`nav-item ${page===item?"selected":""}`} onClick={()=>{setPage(item);setSidebarOpen(false);setError("");}}>
+        <span className="nav-icon">{["◉","⌕","⌘","▦","✦","⚙"][i]}</span>{item}
       </button>)}
       <div className="side-label history-label">RECENT CONVERSATIONS</div>
       <div className="history-list">{sortedConversations.slice(0,12).map(c=><button key={c.id} className={`history-item ${c.id===activeId?"history-active":""}`} onClick={()=>{setActiveId(c.id);setPage("Chat");setSidebarOpen(false);}}>{c.title || "New conversation"}</button>)}</div>
@@ -243,12 +279,25 @@ export default function App() {
             <div className="starter-grid">{starters.map(s=><button className="starter" key={s.title} onClick={()=>setDraft(s.prompt)}><span className="starter-icon">{s.icon}</span><b>{s.title}</b><small>{s.detail}</small><span className="starter-arrow">↗</span></button>)}</div>
           </div> : <div className="messages">{messages.map((m,i)=><article className={`message ${m.role}`} key={i}><div className="message-avatar">{m.role==="user" ? user.username.slice(0,1).toUpperCase() : "N"}</div><div className="message-body"><b>{m.role==="user"?user.username:"NUVIO"}</b><p className="message-content">{m.content}</p>{m.sources?.length ? <div className="sources"><b>Sources</b>{m.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a>)}</div>:null}</div></article>)}{busy&&<div className="thinking"><span/> NUVIO is thinking…</div>}</div>}
         </div>
-        <div className="composer-wrap">{health && !health.model_ready && <div className="model-notice"><span className="notice-dot" /> The chat model is not connected yet. The interface is ready; a server-side model endpoint is still required.</div>}<form className="composer" onSubmit={e=>{e.preventDefault();sendMessage();}}><textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Message NUVIO…" rows={2} aria-label="Message NUVIO" /><div className="composer-foot"><span>Enter to send · Shift + Enter for a new line</span><button className="send-button" disabled={!draft.trim()||busy} aria-label="Send message">{busy ? "…" : "↑"}</button></div></form><p className="disclaimer">NUVIO can make mistakes. Check important information. Never share passwords or secrets.</p></div>
+        <div className="composer-wrap">{health && !health.model_ready && <div className="model-notice"><span className="notice-dot" /> The chat model is not connected yet. Configure model mappings on the backend before sending messages.</div>}
+          {selectedImages.length>0 && <div className="attachment-strip">{selectedImages.map((file,index)=><span key={index}>▧ {file.name}<button type="button" onClick={()=>setSelectedImages(items=>items.filter((_,i)=>i!==index))} aria-label={`Remove ${file.name}`}>×</button></span>)}</div>}
+          <form className="composer" onSubmit={e=>{e.preventDefault();sendMessage();}}>
+            <div className="composer-tools">
+              <label className="attach-button">＋ Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>{setSelectedImages(items=>[...items,...Array.from(e.target.files||[])].slice(0,6));const vision=modelCatalog.find(model=>model.vision&&model.available);if(vision)setSelectedModel(vision.id);e.currentTarget.value="";}} /></label>
+              <select aria-label="Choose NUVIO model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>
+                {modelCatalog.map(model=><option key={model.id} value={model.id} disabled={!model.available || (selectedImages.length > 0 && !model.vision)}>{model.name}{model.category==="Bonus"?" · Bonus":""}{model.available?"":" · Setup required"}</option>)}
+              </select>
+              <span className="tier-indicator">{planStatus==="premium"?"PREMIUM":"FREE"}</span>
+            </div>
+            <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Message NUVIO…" rows={2} aria-label="Message NUVIO" />
+            <div className="composer-foot"><span>Photos: up to 8 MB each · Up to 6 per message</span><button className="send-button" disabled={(!draft.trim()&&!selectedImages.length)||busy} aria-label="Send message">{busy ? "…" : "↑"}</button></div>
+          </form><p className="disclaimer">NUVIO can make mistakes. Check important information. Never share passwords or secrets.</p></div>
       </section>}
       {page === "Web research" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⌕</span><div className="eyebrow">NUVIO RESEARCH</div><h1>Explore the open web.</h1><p>Search public web pages and open original sources.</p></div><form className="search-form" onSubmit={searchWeb}><input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="What would you like to research?" /><button className="primary-button" disabled={searchBusy}>{searchBusy?"Searching…":"Search web"}</button></form><div className="result-list">{searchResults.map(r=><article className="result-card" key={r.url}><a href={r.url} target="_blank" rel="noreferrer">{r.title} ↗</a><small>{r.url}</small><p>{r.description}</p></article>)}</div><p className="fine-print">Search availability depends on the server's configured search provider.</p></section>}
       {page === "GitHub" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⌘</span><div className="eyebrow">NUVIO DEVELOPER</div><h1>Build with GitHub.</h1><p>Inspect public repositories, browse source files and prepare code questions for NUVIO.</p></div><form className="search-form" onSubmit={inspectRepo}><input value={repo} onChange={e=>setRepo(e.target.value)} placeholder="owner/repository (e.g. facebook/react)" /><button className="primary-button" disabled={repoBusy}>{repoBusy?"Loading…":"Inspect repository"}</button></form>{repoInfo&&<article className="repo-card"><div className="repo-title"><b>{repoInfo.full_name}</b><span>{repoInfo.private?"Private":"Public"}</span></div><p>{repoInfo.description || "No description provided."}</p><div className="repo-stats">★ {repoInfo.stars} &nbsp;⑂ {repoInfo.forks} &nbsp; {repoInfo.language || "Unknown language"}</div><a href={repoInfo.html_url} target="_blank" rel="noreferrer">Open on GitHub ↗</a></article>}{repoFiles.length>0&&<div className="file-browser"><b>Repository files</b><p>Select a source file to preview it.</p><div className="file-list">{repoFiles.map(file=><button key={file.path} onClick={()=>openRepoFile(file.path)} className={filePreview?.path===file.path?"file-selected":""}>{file.path}<small>{file.size.toLocaleString()} bytes</small></button>)}</div></div>}{fileBusy&&<p className="fine-print">Loading file…</p>}{filePreview&&<div className="file-preview"><div className="file-preview-head"><b>{filePreview.path}</b><button className="primary-button" onClick={askAboutFile}>Ask NUVIO about this file</button></div><pre>{filePreview.content}</pre></div>}<div className="notice-card"><b>GitHub permissions</b><p>NUVIO currently reads public repositories only. Private repository access and writing commits or pull requests need a dedicated GitHub App authorization and your explicit approval. Never paste a personal access token into chat.</p></div></section>}
       {page === "Projects" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">▦</span><div className="eyebrow">YOUR WORKSPACE</div><h1>Projects</h1><p>Organize coding, research and creative work in one place.</p></div><div className="notice-card"><b>Project workspaces are coming next.</b><p>Your conversations are saved to your alpha account. Dedicated project folders, attachments and shared workspaces are not enabled yet.</p></div></section>}
-      {page === "Settings" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⚙</span><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>NUVIO account and service information.</p></div><div className="settings-card"><div><b>Signed in as</b><span>{user.username}</span></div><div><b>Model status</b><span>{health?.model_ready?"Connected":"Not configured"}</span></div><div><b>Web search</b><span>{health?.web_search_ready?"Available":"Not configured"}</span></div><div><b>Version</b><span>NUVIO Alpha 0.2.0</span></div><button className="secondary-button" onClick={logout}>Sign out</button></div></section>}
+      {page === "Plans" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">✦</span><div className="eyebrow">NUVIO MEMBERSHIP</div><h1>More power. Same open door.</h1><p>Every model family is intended to have a free option. Premium provides stronger model configurations and higher capacity.</p></div><div className="plans-grid"><article className="plan-card"><span className="plan-label">START HERE</span><h2>Free</h2><p>Explore every model family when a free provider configuration is available.</p><ul><li>All main and bonus model families</li><li>Photo upload and vision analysis</li><li>No fixed daily photo-count quota</li><li>Standard processing capacity</li></ul><b>Current plan: {planStatus==="premium"?"Premium":"Free"}</b></article><article className="plan-card plan-featured"><span className="plan-label">MORE CAPABILITY</span><h2>Premium</h2><p>Stronger configured versions of the same models and more capacity.</p><ul><li>Stronger model mapping for every model family</li><li>Higher context and usage capacity</li><li>Priority processing when supported</li><li>Advanced image-analysis configurations</li></ul><div className="billing-options"><span>Monthly</span><span>Yearly</span><span>Lifetime</span></div><button className="primary-button" disabled>Purchases are not enabled yet</button></article></div><div className="notice-card"><b>Honest availability</b><p>Model names are NUVIO product profiles, not separate trained models by themselves. Each profile must be connected to a real provider model on the backend. Billing is not connected, so this page does not take payments or grant Premium access yet.</p></div></section>}
+      {page === "Settings" && <section className="tool-page"><div className="tool-heading"><span className="tool-symbol">⚙</span><div className="eyebrow">PREFERENCES</div><h1>Settings</h1><p>NUVIO account and service information.</p></div><div className="settings-card"><div><b>Signed in as</b><span>{user.username}</span></div><div><b>Membership</b><span>{planStatus==="premium"?"Premium":"Free"}</span></div><div><b>Model status</b><span>{health?.model_ready?"Connected":"Not configured"}</span></div><div><b>Configured free models</b><span>{health?.models_configured ?? "Unknown"}</span></div><div><b>Web search</b><span>{health?.web_search_ready?"Available":"Not configured"}</span></div><div><b>Version</b><span>NUVIO Alpha 0.3.0</span></div><button className="secondary-button" onClick={logout}>Sign out</button></div></section>}
     </main>
   </div>;
 }

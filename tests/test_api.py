@@ -79,7 +79,7 @@ def test_chat_without_model_returns_clear_setup_error_and_keeps_user_message(cli
         json={"conversation_id": conversation_id, "message": "Hello NUVIO"},
     )
     assert response.status_code == 503
-    assert "model is not connected" in response.json()["detail"]
+    assert "not configured for the free tier" in response.json()["detail"]
 
     saved = client.get("/api/conversations").json()["conversations"][0]
     assert saved["messages"][0]["role"] == "user"
@@ -101,3 +101,39 @@ def test_invalid_registration_input_is_rejected(client: TestClient):
         json={"username": "x!", "password": "short"},
     )
     assert response.status_code == 422
+
+
+
+def test_model_catalog_exposes_main_and_bonus_profiles(client: TestClient):
+    register(client, "ModelTester")
+    response = client.get("/api/models")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["plan"] == "free"
+    ids = {model["id"] for model in data["models"]}
+    assert {"nuvio-swift", "nuvio-mini", "nuvio-core", "nuvio-pro", "nuvio-ultra"} <= ids
+    assert {"nuvio-vision", "nuvio-coder", "nuvio-creator", "nuvio-research", "nuvio-study", "nuvio-math", "nuvio-translate", "nuvio-reason"} <= ids
+
+
+def test_image_endpoint_rejects_text_only_model(client: TestClient):
+    register(client, "ImageTester")
+    created = client.post("/api/conversations", json={"title": "Image test"})
+    conversation_id = created.json()["conversation"]["id"]
+    response = client.post(
+        "/api/chat/image",
+        json={
+            "conversation_id": conversation_id,
+            "prompt": "Describe this",
+            "model_id": "nuvio-coder",
+            "mime_type": "image/png",
+            "image_base64": "a" * 40,
+        },
+    )
+    assert response.status_code == 400
+    assert "image-capable" in response.json()["detail"]
+
+
+def test_billing_is_not_misrepresented_as_enabled(client: TestClient):
+    response = client.get("/api/billing/plans")
+    assert response.status_code == 200
+    assert response.json()["checkout_enabled"] is False

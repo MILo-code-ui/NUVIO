@@ -81,6 +81,7 @@ This is a private alpha, not a production-ready public service. Before inviting 
 SQLite is suitable for local development only. A hosted container may lose its database file when it restarts or redeploys. Move to a managed persistent database before relying on friend accounts and conversation history.
 
 Deploy the frontend and backend separately. GitHub Pages can host static frontend files but cannot run FastAPI, protect backend secrets or host model inference.
+To connect a GitHub Pages frontend to the backend, add a repository Actions variable named `VITE_API_URL` with the backend origin (for example, `https://api.example.com`). The Pages workflow passes it into the build. Without this variable, the public landing page remains available and account/API features stay disabled instead of sending requests to nonexistent `/api` routes.
 
 ## Model independence
 

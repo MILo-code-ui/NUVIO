@@ -283,9 +283,9 @@ export default function App() {
           {selectedImages.length>0 && <div className="attachment-strip">{selectedImages.map((file,index)=><span key={index}>▧ {file.name}<button type="button" onClick={()=>setSelectedImages(items=>items.filter((_,i)=>i!==index))} aria-label={`Remove ${file.name}`}>×</button></span>)}</div>}
           <form className="composer" onSubmit={e=>{e.preventDefault();sendMessage();}}>
             <div className="composer-tools">
-              <label className="attach-button">＋ Add photos<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple onChange={e=>setSelectedImages(items=>[...items,...Array.from(e.target.files||[])].slice(0,6))} /></label>
+              <label className="attach-button">＋ Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>setSelectedImages(items=>[...items,...Array.from(e.target.files||[])].slice(0,6))} /></label>
               <select aria-label="Choose NUVIO model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>
-                {modelCatalog.map(model=><option key={model.id} value={model.id} disabled={!model.available}>{model.name}{model.category==="Bonus"?" · Bonus":""}{model.available?"":" · Setup required"}</option>)}
+                {modelCatalog.map(model=><option key={model.id} value={model.id} disabled={!model.available || (selectedImages.length > 0 && !model.vision)}>{model.name}{model.category==="Bonus"?" · Bonus":""}{model.available?"":" · Setup required"}</option>)}
               </select>
               <span className="tier-indicator">{planStatus==="premium"?"PREMIUM":"FREE"}</span>
             </div>

@@ -18,7 +18,9 @@ This repository contains a React web application and a FastAPI backend scaffold.
 | Public GitHub repository and file inspection | Implemented |
 | Private GitHub authorization and commits | Not implemented |
 | Original NUVIO foundation model | Training project not yet completed |
-| File uploads and image generation | Not implemented |
+| Image uploads and vision analysis | Implemented when a vision-capable model is configured |
+| NUVIO model catalog (main + bonus profiles) | Implemented; each profile needs provider mapping |
+| Free/Premium model routing | Implemented in backend; Premium activation and billing are not connected |
 
 NUVIO does not fabricate AI answers. Without a configured model endpoint, chat returns an explicit setup error.
 
@@ -101,3 +103,33 @@ NUVIO can inspect public repository metadata and read public source files. It do
 ## License
 
 All rights reserved unless a license is explicitly added by the project owner.
+
+
+## Model library and image analysis
+
+NUVIO includes five main model profiles (Swift, Mini, Core, Pro and Ultra) and eight bonus profiles (Vision, Coder, Creator, Research, Study, Math, Translate and Reason). These are product profiles, not separate foundation models. Each profile must map to a real provider model before it is available.
+
+Configure `NUVIO_MODEL_MAP_JSON` on the backend. Example for the Core profile:
+
+```json
+{
+  "nuvio-core": {
+    "free": { "model": "YOUR_FREE_PROVIDER_MODEL_ID" },
+    "premium": { "model": "YOUR_PREMIUM_PROVIDER_MODEL_ID" }
+  },
+  "nuvio-vision": {
+    "free": { "model": "YOUR_FREE_VISION_MODEL_ID" },
+    "premium": { "model": "YOUR_PREMIUM_VISION_MODEL_ID" }
+  }
+}
+```
+
+The mapping uses the server-side `NUVIO_MODEL_BASE_URL` and `NUVIO_MODEL_API_KEY` by default. Per-tier entries can override `base_url` and `api_key`, but keep credentials only in the backend environment. The example above is illustrative; replace model IDs with models actually supported by your inference provider. Unconfigured profiles are marked as unavailable instead of pretending to work.
+
+The chat composer supports up to six photos per message, each up to 8 MB, in JPEG, PNG or WebP format. Image data is sent to the configured vision model and is not stored as a permanent image file by this API. The conversation stores the user's prompt and the model's response. There is no daily photo-count quota in the application, but infrastructure, provider limits, request-rate protection and fair-use controls still apply. Do not advertise unlimited processing capacity unless your hosting and model provider can sustain it.
+
+## Premium and billing status
+
+The app exposes Free and Premium routing tiers and presents Monthly, Yearly and Lifetime plan choices. **Checkout is deliberately disabled** until a real payment provider, signed webhook handling, refund/cancellation handling, tax and consumer terms, and verified subscription-to-account entitlements are implemented. The current alpha does not accept payments and does not let a user self-upgrade. Premium model routing only activates for accounts whose plan is securely changed server-side after a verified payment event; never trust a plan value sent by the browser.
+
+Before a public launch, add persistent managed storage, shared rate limiting, image abuse scanning, usage/cost monitoring, account recovery, privacy/retention controls, and production security review.

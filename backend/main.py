@@ -259,10 +259,6 @@ async def chat(payload: ChatInput, request: Request):
             raise HTTPException(404, "Conversation not found.")
         messages = json.loads(row["messages"])
         messages.append({"role": "user", "content": payload.message})
-        conn.execute(
-            "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
-            (row["title"] if messages[:-1] else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
-        )
 
     if not MODEL_URL:
         raise HTTPException(
@@ -295,8 +291,8 @@ async def chat(payload: ChatInput, request: Request):
     messages.append({"role": "assistant", "content": answer})
     with db() as conn:
         conn.execute(
-            "UPDATE conversations SET messages=?,updated_at=? WHERE id=? AND user_id=?",
-            (json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
+            "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
+            (row["title"] if len(messages) > 2 else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
         )
     return {"answer": answer, "sources": []}
 

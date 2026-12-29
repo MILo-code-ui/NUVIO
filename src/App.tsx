@@ -130,8 +130,6 @@ export default function App() {
       const answer: ChatMessage = { role: "assistant", content: data.answer, createdAt: Date.now(), sources: data.sources || [] };
       setConversations(prev => prev.map(c => c.id === currentConversation.id ? { ...c, messages: [...c.messages, answer], updatedAt: Date.now() } : c));
     } catch (e) {
-      const failedConversationId = conversation?.id;
-      if (failedConversationId) setConversations(prev => prev.map(c => c.id === failedConversationId ? { ...c, messages: c.messages.filter((m, i) => !(i === c.messages.length - 1 && m.role === "user" && m.content === content)) } : c));
       setError(e instanceof Error ? e.message : "The assistant could not respond.");
     } finally { setBusy(false); }
   }

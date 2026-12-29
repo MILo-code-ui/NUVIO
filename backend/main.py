@@ -260,6 +260,12 @@ async def chat(payload: ChatInput, request: Request):
         messages = json.loads(row["messages"])
         messages.append({"role": "user", "content": payload.message})
 
+    with db() as conn:
+            conn.execute(
+                "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
+                (row["title"] if messages[:-1] else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
+            )
+
     if not MODEL_URL:
         raise HTTPException(
             503,

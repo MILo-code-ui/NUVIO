@@ -102,6 +102,9 @@ def initialize_database():
             created_at INTEGER NOT NULL
         )""")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_username_nocase ON users(username COLLATE NOCASE)")
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "plan" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'")
         conn.execute("""CREATE TABLE IF NOT EXISTS conversations (
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
             title TEXT NOT NULL, messages TEXT NOT NULL,
@@ -124,7 +127,7 @@ def current_user(request: Request):
     if not user_id:
         raise HTTPException(401, "Please sign in.")
     with db() as conn:
-        row = conn.execute("SELECT id, username FROM users WHERE id=?", (user_id,)).fetchone()
+        row = conn.execute("SELECT id, username, plan FROM users WHERE id=?", (user_id,)).fetchone()
     if not row:
         request.session.clear()
         raise HTTPException(401, "Session expired. Please sign in again.")
@@ -147,17 +150,175 @@ class ConversationInput(BaseModel):
 class ChatInput(BaseModel):
     conversation_id: str
     message: str = Field(min_length=1, max_length=12000)
+    model_id: str = Field(default="nuvio-core", min_length=2, max_length=48)
+
+
+class ImageInput(BaseModel):
+    conversation_id: str
+    prompt: str = Field(default="Describe this image and answer my question.", max_length=4000)
+    model_id: str = Field(default="nuvio-vision", min_length=2, max_length=48)
+    mime_type: str = Field(pattern=r"^image/(jpeg|png|webp|gif)$")
+    image_base64: str = Field(min_length=32, max_length=12_000_000)
 
 
 class SearchInput(BaseModel):
     query: str = Field(min_length=2, max_length=300)
 
 
+
+MODEL_PROFILES = [
+    {"id":"nuvio-swift","name":"NUVIO Swift","category":"Main","level":"Very low","description":"Fast everyday questions and simple tasks.","bonus":False,"vision":False},
+    {"id":"nuvio-mini","name":"NUVIO Mini","category":"Main","level":"Low","description":"Summaries, translations and basic coding.","bonus":False,"vision":False},
+    {"id":"nuvio-core","name":"NUVIO Core","category":"Main","level":"Medium","description":"The balanced general-purpose assistant.","bonus":False,"vision":True},
+    {"id":"nuvio-pro","name":"NUVIO Pro","category":"Main","level":"High","description":"Advanced reasoning, mathematics and programming.","bonus":False,"vision":True},
+    {"id":"nuvio-ultra","name":"NUVIO Ultra","category":"Main","level":"Very high","description":"Complex analysis and demanding reasoning.","bonus":False,"vision":True},
+    {"id":"nuvio-vision","name":"NUVIO Vision","category":"Bonus","level":"Visual","description":"Image understanding and photo questions.","bonus":True,"vision":True},
+    {"id":"nuvio-coder","name":"NUVIO Coder","category":"Bonus","level":"Developer","description":"Code generation, debugging and code review.","bonus":True,"vision":False},
+    {"id":"nuvio-creator","name":"NUVIO Creator","category":"Bonus","level":"Creative","description":"Brainstorming, writing and creative work.","bonus":True,"vision":False},
+    {"id":"nuvio-research","name":"NUVIO Research","category":"Bonus","level":"Research","description":"Research planning and evidence synthesis.","bonus":True,"vision":False},
+    {"id":"nuvio-study","name":"NUVIO Study","category":"Bonus","level":"Learning","description":"Step-by-step explanations and study support.","bonus":True,"vision":False},
+    {"id":"nuvio-math","name":"NUVIO Math","category":"Bonus","level":"Mathematics","description":"Mathematical reasoning and worked solutions.","bonus":True,"vision":False},
+    {"id":"nuvio-translate","name":"NUVIO Translate","category":"Bonus","level":"Language","description":"Multilingual translation and language help.","bonus":True,"vision":False},
+    {"id":"nuvio-reason","name":"NUVIO Reason","category":"Bonus","level":"Reasoning","description":"Structured multi-step reasoning.","bonus":True,"vision":False},
+]
+
+
+def model_mapping():
+    raw = os.getenv("NUVIO_MODEL_MAP_JSON", "")
+    try:
+        parsed = json.loads(raw) if raw else {}
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def resolve_model(model_id: str, tier: str):
+    mapping = model_mapping()
+    entry = mapping.get(model_id, {})
+    config = entry.get(tier) if isinstance(entry, dict) else None
+    if not config and model_id == "nuvio-core" and tier == "free" and MODEL_URL:
+        config = {"model": MODEL_NAME, "base_url": MODEL_URL, "api_key": MODEL_KEY}
+    if isinstance(config, str):
+        config = {"model": config}
+    if not isinstance(config, dict):
+        return None
+    model_name = config.get("model")
+    base_url = str(config.get("base_url") or MODEL_URL).rstrip("/")
+    api_key = config.get("api_key") or MODEL_KEY
+    if not model_name or not base_url:
+        return None
+    return {"model": str(model_name), "base_url": base_url, "api_key": str(api_key or "")}
+
+
+async def request_model(messages, model_id: str, tier: str):
+    config = resolve_model(model_id, tier)
+    if not config:
+        raise HTTPException(503, f"{model_id} is not configured for the {tier} tier yet. Configure NUVIO_MODEL_MAP_JSON on the backend.")
+    headers = {"Content-Type": "application/json"}
+    if config["api_key"]:
+        headers["Authorization"] = f"Bearer {config['api_key']}"
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            response = await client.post(
+                f"{config['base_url']}/chat/completions",
+                headers=headers,
+                json={"model": config["model"], "messages": messages, "temperature": 0.6},
+            )
+            response.raise_for_status()
+            body = response.json()
+            answer = body["choices"][0]["message"]["content"]
+            if isinstance(answer, list):
+                answer = "".join(part.get("text", "") for part in answer if isinstance(part, dict))
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Empty model response")
+            return answer.strip()
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(502, f"The configured AI provider did not return a valid response: {type(exc).__name__}")
+
+
+@app.get("/api/models")
+def list_models(request: Request):
+    user = current_user(request)
+    tier = "premium" if user.get("plan") == "premium" else "free"
+    result = []
+    for profile in MODEL_PROFILES:
+        result.append({
+            **profile,
+            "available": bool(resolve_model(profile["id"], "free")),
+            "premium_available": bool(resolve_model(profile["id"], "premium")),
+            "active_tier": tier,
+        })
+    return {"models": result, "plan": tier}
+
+
+@app.get("/api/billing/plans")
+def billing_plans():
+    return {
+        "plans": [
+            {"id":"monthly","name":"Premium Monthly","billing":"monthly","enabled":False},
+            {"id":"yearly","name":"Premium Yearly","billing":"yearly","enabled":False},
+            {"id":"lifetime","name":"Premium Lifetime","billing":"one_time","enabled":False},
+        ],
+        "checkout_enabled": False,
+        "message": "Payments are not connected yet. No purchase can be made from this alpha."
+    }
+
+
+@app.post("/api/chat/image")
+async def analyze_image(payload: ImageInput, request: Request):
+    user = current_user(request)
+    if payload.model_id not in {item["id"] for item in MODEL_PROFILES if item["vision"]}:
+        raise HTTPException(400, "Choose an image-capable NUVIO model.")
+    try:
+        raw = base64.b64decode(payload.image_base64, validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise HTTPException(400, "The uploaded image data is invalid.")
+    if not raw or len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(413, "Each image must be smaller than 8 MB.")
+    import json as json_module
+    with db() as conn:
+        row = conn.execute(
+            "SELECT id,title,messages FROM conversations WHERE id=? AND user_id=?",
+            (payload.conversation_id, user["id"]),
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "Conversation not found.")
+        history = json_module.loads(row["messages"])
+    tier = "premium" if user.get("plan") == "premium" else "free"
+    config = resolve_model(payload.model_id, tier)
+    if not config:
+        raise HTTPException(503, f"{payload.model_id} is not configured for the {tier} tier yet.")
+    data_url = f"data:{payload.mime_type};base64,{payload.image_base64}"
+    prompt = payload.prompt.strip() or "Describe this image."
+    vision_messages = history[-12:] + [{
+        "role":"user",
+        "content":[
+            {"type":"text","text":prompt},
+            {"type":"image_url","image_url":{"url":data_url,"detail":"high"}}
+        ]
+    }]
+    answer = await request_model(vision_messages, payload.model_id, tier)
+    history.extend([
+        {"role":"user","content":prompt,"image":True},
+        {"role":"assistant","content":answer}
+    ])
+    with db() as conn:
+        conn.execute(
+            "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
+            (row["title"] if history[:-2] else prompt[:55], json_module.dumps(history), int(time.time()*1000), row["id"], user["id"]),
+        )
+    return {"answer":answer,"model_id":payload.model_id,"tier":tier}
+
+
 @app.get("/api/health")
 def health():
     return {
         "status": "ok",
-        "model_ready": bool(MODEL_URL and MODEL_NAME),
+        "model_ready": bool(resolve_model("nuvio-core", "free")),
+        "models_configured": sum(1 for profile in MODEL_PROFILES if resolve_model(profile["id"], "free")),
+        "image_models_configured": sum(1 for profile in MODEL_PROFILES if profile["vision"] and resolve_model(profile["id"], "free")),
         "web_search_ready": bool(BRAVE_KEY),
         "github_public_inspection": True,
         "version": "0.2.0",
@@ -266,33 +427,12 @@ async def chat(payload: ChatInput, request: Request):
                 (row["title"] if messages[:-1] else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
             )
 
-    if not MODEL_URL:
-        raise HTTPException(
-            503,
-            "NUVIO's model is not connected yet. Configure NUVIO_MODEL_BASE_URL and NUVIO_MODEL_NAME on the backend. No AI answer was generated."
-        )
-
-    headers = {"Content-Type": "application/json"}
-    if MODEL_KEY:
-        headers["Authorization"] = f"Bearer {MODEL_KEY}"
-    try:
-        async with httpx.AsyncClient(timeout=90) as client:
-            result = await client.post(
-                f"{MODEL_URL}/chat/completions",
-                headers=headers,
-                json={
-                    "model": MODEL_NAME,
-                    "messages": [{"role": m["role"], "content": m["content"]} for m in messages[-24:]],
-                    "temperature": 0.6,
-                },
-            )
-            result.raise_for_status()
-            body = result.json()
-            answer = body["choices"][0]["message"]["content"]
-            if not isinstance(answer, str) or not answer.strip():
-                raise ValueError("Empty model response")
-    except (httpx.HTTPError, KeyError, ValueError) as exc:
-        raise HTTPException(502, f"The configured NUVIO model service did not return a valid response: {type(exc).__name__}")
+    tier = "premium" if user.get("plan") == "premium" else "free"
+    answer = await request_model(
+        [{"role": m["role"], "content": m["content"]} for m in messages[-24:]],
+        payload.model_id,
+        tier,
+    )
 
     messages.append({"role": "assistant", "content": answer})
     with db() as conn:
@@ -300,7 +440,7 @@ async def chat(payload: ChatInput, request: Request):
             "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
             (row["title"] if len(messages) > 2 else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
         )
-    return {"answer": answer, "sources": []}
+    return {"answer": answer, "sources": [], "model_id": payload.model_id, "tier": tier}
 
 
 @app.post("/api/web/search")

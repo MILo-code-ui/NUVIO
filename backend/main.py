@@ -289,6 +289,10 @@ async def analyze_image(payload: ImageInput, request: Request):
             raise HTTPException(404, "Conversation not found.")
         history = json_module.loads(row["messages"])
     tier = "premium" if user.get("plan") == "premium" else "free"
+    configured_entry = model_mapping().get(payload.model_id, {})
+    configured_tier = configured_entry.get(tier) if isinstance(configured_entry, dict) else None
+    if not configured_tier:
+        raise HTTPException(503, f"{payload.model_id} needs an explicit {tier}-tier vision model mapping in NUVIO_MODEL_MAP_JSON.")
     config = resolve_model(payload.model_id, tier)
     if not config:
         raise HTTPException(503, f"{payload.model_id} is not configured for the {tier} tier yet.")

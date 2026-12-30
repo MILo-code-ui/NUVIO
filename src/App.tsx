@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 
 type User = { username: string };
@@ -75,6 +75,7 @@ export default function App() {
   const [selectedModel, setSelectedModel] = useState("nuvio-core");
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [planStatus, setPlanStatus] = useState("free");
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const active = conversations.find(c => c.id === activeId) || null;
   const messages = active?.messages || [];
@@ -101,6 +102,12 @@ export default function App() {
   }, [user]);
 
   const sortedConversations = useMemo(() => [...conversations].sort((a,b) => b.updatedAt-a.updatedAt), [conversations]);
+  const selectedModelOption = modelCatalog.find(model => model.id === selectedModel);
+  const selectedModelAvailable = Boolean(selectedModelOption && (planStatus === "premium" ? selectedModelOption.premium_available : selectedModelOption.available));
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: busy ? "smooth" : "auto", block: "end" });
+  }, [messages.length, busy, activeId]);
 
   async function authenticate(e: FormEvent) {
     e.preventDefault(); setAuthError(""); setAuthBusy(true);
@@ -132,6 +139,9 @@ export default function App() {
     setDraft(""); setError(""); setPage("Chat");
     let conversation = active;
     try {
+      if (imagesToSend.length && (!selectedModelOption?.vision || !selectedModelAvailable)) {
+        throw new Error("Choose an image-capable model that is configured for your current plan before sending photos.");
+      }
       if (!conversation) {
         const created = await request("/conversations", { method: "POST", body: JSON.stringify({ title: content.slice(0, 55) }) });
         conversation = created.conversation as Conversation;
@@ -277,19 +287,20 @@ export default function App() {
             <h1>What will you <span>discover today?</span></h1>
             <p className="welcome-copy">Think clearly. Explore the web. Build something remarkable.</p>
             <div className="starter-grid">{starters.map(s=><button className="starter" key={s.title} onClick={()=>setDraft(s.prompt)}><span className="starter-icon">{s.icon}</span><b>{s.title}</b><small>{s.detail}</small><span className="starter-arrow">↗</span></button>)}</div>
-          </div> : <div className="messages">{messages.map((m,i)=><article className={`message ${m.role}`} key={i}><div className="message-avatar">{m.role==="user" ? user.username.slice(0,1).toUpperCase() : "N"}</div><div className="message-body"><b>{m.role==="user"?user.username:"NUVIO"}</b><p className="message-content">{m.content}</p>{m.sources?.length ? <div className="sources"><b>Sources</b>{m.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a>)}</div>:null}</div></article>)}{busy&&<div className="thinking"><span/> NUVIO is thinking…</div>}</div>}
+          </div> : <div className="messages" aria-live="polite">{messages.map((m,i)=><article className={`message ${m.role}`} key={`${m.createdAt}-${i}`}><div className="message-avatar">{m.role==="user" ? user.username.slice(0,1).toUpperCase() : "N"}</div><div className="message-body"><b>{m.role==="user"?user.username:"NUVIO"}</b><p className="message-content">{m.content}</p>{m.sources?.length ? <div className="sources"><b>Sources</b>{m.sources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.title} ↗</a>)}</div>:null}</div></article>)}{busy&&<div className="thinking" role="status"><span/> NUVIO is thinking…</div>}</div>}
+          <div ref={messagesEndRef} />
         </div>
         <div className="composer-wrap">{health && !health.model_ready && <div className="model-notice"><span className="notice-dot" /> The chat model is not connected yet. Configure model mappings on the backend before sending messages.</div>}
           {selectedImages.length>0 && <div className="attachment-strip">{selectedImages.map((file,index)=><span key={index}>▧ {file.name}<button type="button" onClick={()=>setSelectedImages(items=>items.filter((_,i)=>i!==index))} aria-label={`Remove ${file.name}`}>×</button></span>)}</div>}
           <form className="composer" onSubmit={e=>{e.preventDefault();sendMessage();}}>
             <div className="composer-tools">
-              <label className="attach-button">＋ Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>{setSelectedImages(items=>[...items,...Array.from(e.target.files||[])].slice(0,6));const vision=modelCatalog.find(model=>model.vision&&model.available);if(vision)setSelectedModel(vision.id);e.currentTarget.value="";}} /></label>
+              <label className="attach-button">＋ Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>{const incoming=Array.from(e.currentTarget.files||[]);const supported=incoming.filter(file=>["image/jpeg","image/png","image/webp"].includes(file.type)&&file.size<=8*1024*1024);const unsupported=incoming.length-supported.length;const remaining=Math.max(0,6-selectedImages.length);const accepted=supported.slice(0,remaining);if(unsupported)setError("Some photos were skipped. Use JPEG, PNG or WebP images smaller than 8 MB each.");else if(supported.length>remaining)setError("You can attach up to 6 photos per message.");if(accepted.length){setSelectedImages(items=>[...items,...accepted]);const vision=modelCatalog.find(model=>model.vision&&(planStatus==="premium"?model.premium_available:model.available));if(vision)setSelectedModel(vision.id);else setError("No image-capable model is configured for your current plan yet.");}e.currentTarget.value="";}} /></label>
               <select aria-label="Choose NUVIO model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)}>
-                {modelCatalog.map(model=><option key={model.id} value={model.id} disabled={!model.available || (selectedImages.length > 0 && !model.vision)}>{model.name}{model.category==="Bonus"?" · Bonus":""}{model.available?"":" · Setup required"}</option>)}
+                {modelCatalog.map(model=><option key={model.id} value={model.id} disabled={!(planStatus==="premium"?model.premium_available:model.available) || (selectedImages.length > 0 && !model.vision)}>{model.name}{model.category==="Bonus"?" · Bonus":""}{(planStatus==="premium"?model.premium_available:model.available)?"":" · Setup required"}</option>)}
               </select>
               <span className="tier-indicator">{planStatus==="premium"?"PREMIUM":"FREE"}</span>
             </div>
-            <textarea value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Message NUVIO…" rows={2} aria-label="Message NUVIO" />
+            <textarea value={draft} maxLength={12000} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage();}}} placeholder="Message NUVIO…" rows={2} aria-label="Message NUVIO" />
             <div className="composer-foot"><span>Photos: up to 8 MB each · Up to 6 per message</span><button className="send-button" disabled={(!draft.trim()&&!selectedImages.length)||busy} aria-label="Send message">{busy ? "…" : "↑"}</button></div>
           </form><p className="disclaimer">NUVIO can make mistakes. Check important information. Never share passwords or secrets.</p></div>
       </section>}

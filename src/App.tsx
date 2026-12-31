@@ -24,7 +24,7 @@ const request = async (path: string, init: RequestInit = {}) => {
   });
   const contentType = response.headers.get("content-type") || "";
   const responseText = await response.text();
-  let data: { detail?: string } = {};
+  let data: any = {};
   if (contentType.includes("application/json") && responseText) {
     try { data = JSON.parse(responseText) as { detail?: string }; } catch { /* Keep the status-based message below. */ }
   }

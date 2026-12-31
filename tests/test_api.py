@@ -36,6 +36,19 @@ def test_health_reports_unconfigured_services(client: TestClient):
     assert response.json()["web_search_ready"] is False
 
 
+def test_guest_chat_route_is_registered_and_reports_missing_model(client: TestClient):
+    response = client.post(
+        "/api/guest/chat",
+        json={
+            "messages": [{"role": "user", "content": "Hello NUVIO"}],
+            "model_id": "nuvio-core",
+        },
+    )
+    # 503 proves the POST route exists; 404/405 would indicate a routing/deployment problem.
+    assert response.status_code == 503
+    assert "not configured for the free tier" in response.json()["detail"]
+
+
 def test_registration_rejects_case_insensitive_duplicate(client: TestClient):
     assert register(client, "NuvioTester").status_code == 200
     duplicate = client.post(

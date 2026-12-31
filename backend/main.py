@@ -185,6 +185,59 @@ MODEL_PROFILES = [
 ]
 
 
+# NUVIO assistant behavior: these instructions shape responses from the
+# configured model. They do not pretend that external tools were used.
+MODEL_INSTRUCTIONS = {
+    "nuvio-swift": "Be concise and fast. Prioritize direct answers and practical next steps.",
+    "nuvio-mini": "Focus on everyday help, clear summaries, translations, and straightforward coding.",
+    "nuvio-core": "Be a balanced, helpful general-purpose assistant. Explain important reasoning clearly.",
+    "nuvio-pro": "Handle difficult tasks carefully. Check assumptions, structure complex answers, and verify calculations where possible.",
+    "nuvio-ultra": "Give thorough, rigorous analysis for complex tasks. State uncertainty and distinguish facts from assumptions.",
+    "nuvio-coder": "Act as a senior software engineering assistant. Inspect requirements, write maintainable code, explain changes, and include relevant tests. Never claim code was run unless it actually was.",
+    "nuvio-creator": "Help generate original ideas and polished writing. Match the requested tone and format.",
+    "nuvio-research": "Be evidence-conscious. Separate established facts, interpretation, and uncertainty. Never invent sources or claim to have browsed unless search results were supplied.",
+    "nuvio-study": "Teach step by step. Adapt explanations to the learner's question and encourage understanding rather than only giving an answer.",
+    "nuvio-math": "Solve mathematics carefully. Show a clear method, check the result, and state any assumptions.",
+    "nuvio-translate": "Translate naturally while preserving meaning, tone, names, and formatting. If the target language is unclear, infer it from context when reasonable.",
+    "nuvio-reason": "Break complex questions into clear parts, examine assumptions, and present a concise conclusion with important caveats.",
+    "nuvio-vision": "Analyze only the image content actually provided. Describe uncertainty when details are unclear.",
+}
+
+def build_system_message(model_id: str) -> dict:
+    """Build NUVIO's multilingual assistant policy for the selected model mode."""
+    mode_instruction = MODEL_INSTRUCTIONS.get(
+        model_id,
+        "Be a helpful, accurate, and clear general-purpose assistant."
+    )
+    content = (
+        "You are NUVIO, a multilingual AI assistant.\n"
+        "Respond in the language used by the user unless they request another language. "
+        "Support multilingual conversations naturally, including code-switching.\n"
+        "Be accurate, useful, respectful, and age-appropriate. Do not invent facts, "
+        "citations, tool results, browsing activity, file access, or actions. If you "
+        "cannot verify something or a required tool/provider is unavailable, say so.\n"
+        "For coding tasks, provide complete, maintainable solutions when requested, "
+        "explain important changes, and never claim that code was executed or deployed "
+        "unless that actually happened. For factual questions, distinguish known facts "
+        "from estimates and uncertainty. Ask one focused clarification only when it is "
+        "necessary to proceed.\n"
+        f"Selected NUVIO mode ({model_id}): {mode_instruction}"
+    )
+    return {"role": "system", "content": content}
+
+
+def prepare_model_messages(messages, model_id: str):
+    """Apply NUVIO's system behavior and send a bounded conversation context."""
+    safe_messages = []
+    for item in messages[-24:]:
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+            continue
+        content = item.get("content")
+        if isinstance(content, (str, list)):
+            safe_messages.append({"role": item["role"], "content": content})
+    return [build_system_message(model_id), *safe_messages]
+
+
 def model_mapping():
     raw = os.getenv("NUVIO_MODEL_MAP_JSON", "")
     try:
@@ -220,17 +273,30 @@ async def request_model(messages, model_id: str, tier: str):
     if config["api_key"]:
         headers["Authorization"] = f"Bearer {config['api_key']}"
     try:
-        async with httpx.AsyncClient(timeout=120) as client:
+        request_messages = prepare_model_messages(messages, model_id)
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
             response = await client.post(
                 f"{config['base_url']}/chat/completions",
                 headers=headers,
-                json={"model": config["model"], "messages": messages, "temperature": 0.6},
+                json={
+                    "model": config["model"],
+                    "messages": request_messages,
+                    "temperature": 0.6,
+                },
             )
             response.raise_for_status()
             body = response.json()
-            answer = body["choices"][0]["message"]["content"]
+            choices = body.get("choices") or []
+            if not choices or not isinstance(choices[0], dict):
+                raise ValueError("Missing model choices")
+            message = choices[0].get("message") or {}
+            answer = message.get("content")
             if isinstance(answer, list):
-                answer = "".join(part.get("text", "") for part in answer if isinstance(part, dict))
+                answer = "".join(
+                    part.get("text", "")
+                    for part in answer
+                    if isinstance(part, dict) and isinstance(part.get("text", ""), str)
+                )
             if not isinstance(answer, str) or not answer.strip():
                 raise ValueError("Empty model response")
             return answer.strip()

@@ -184,3 +184,7 @@
 
 /* Interactive landing-page chat entry */
 .preview-prompt input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:#e6f4ff;font:inherit;font-size:12px}.preview-prompt input::placeholder{color:#7f98b1}.preview-prompt:focus-within{border-color:rgba(91,211,246,.55);box-shadow:0 0 0 3px rgba(91,211,246,.07)}.preview-send{border:0;cursor:pointer;flex:0 0 29px}.preview-send:hover{filter:brightness(1.12)}
+
+
+/* Sidebar chat area in the landing workspace preview */
+.preview-side{width:164px;align-items:stretch;gap:7px;padding:17px 10px}.preview-side-logo{padding:0 7px 10px;border-bottom:1px solid rgba(143,184,220,.1)}.preview-side-heading{padding:7px 7px 3px;color:#6f879f;font-size:7px;letter-spacing:1.5px}.preview-side-chat,.preview-side-new,.preview-side-history{width:100%;border:0;text-align:left;border-radius:7px;background:transparent;color:#9eb4c9;font:inherit;font-size:9px;padding:9px 8px;cursor:pointer}.preview-side-chat{background:rgba(91,211,246,.11);color:#8be0fa}.preview-side-chat b{font-weight:600;margin-left:5px}.preview-side-new{border:1px solid rgba(143,184,220,.13);color:#b7c9d9}.preview-side-history{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8299ae;padding:7px 8px}.preview-side-chat:hover,.preview-side-new:hover,.preview-side-history:hover{background:rgba(143,184,220,.1);color:#d8f2ff}.preview-recent-heading{margin-top:9px}

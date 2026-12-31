@@ -61,7 +61,7 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [landingDraft, setLandingDraft] = useState("");
   const [guestChatOpen, setGuestChatOpen] = useState(false);
-  const [guestMessages, setGuestMessages] = useState<{role:"user";content:string;createdAt:number}[]>([]);
+  const [guestMessages, setGuestMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -183,6 +183,28 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  async function sendGuestMessage(text = landingDraft) {
+    const content = text.trim();
+    if (!content || busy) return;
+    const userMessage: ChatMessage = { role: "user", content, createdAt: Date.now() };
+    const history = [...guestMessages, userMessage].slice(-24);
+    setGuestMessages(history);
+    setLandingDraft("");
+    setError("");
+    setBusy(true);
+    try {
+      const data = await request("/guest/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages: history.map(({ role, content }) => ({ role, content })), model_id: "nuvio-core" })
+      });
+      setGuestMessages(items => [...items, { role: "assistant", content: data.answer, createdAt: Date.now() }]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "NUVIO could not respond. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function searchWeb(e: FormEvent) {
     e.preventDefault(); if (!searchQuery.trim()) return;
     setSearchBusy(true); setError(""); setSearchResults([]);
@@ -233,15 +255,15 @@ export default function App() {
       <header className="guest-chat-top"><button className="guest-mobile-back" onClick={()=>setGuestChatOpen(false)}>← Home</button><div className="guest-chat-heading"><b>New conversation</b><small>NUVIO guest workspace</small></div><div className="guest-account-actions"><button className="guest-login" onClick={()=>{setAuthMode("login");setShowAuth(true);setGuestChatOpen(false);}}>Log in</button><button className="guest-signup" onClick={()=>{setAuthMode("register");setShowAuth(true);setGuestChatOpen(false);}}>Sign up</button></div><span className="guest-alpha">GUEST PREVIEW</span></header>
       <section className="guest-chat-body">
         <div className="guest-message-list">
-          {guestMessages.length===0 ? <div className="guest-welcome"><div className="guest-welcome-mark"><Logo /></div><span className="eyebrow">YOUR AI WORKSPACE</span><h1>What would you like<br/><em>to explore?</em></h1><p>Start a conversation in the NUVIO chat workspace.</p><div className="guest-suggestions"><button onClick={()=>setLandingDraft("Help me build a website with React.")}>⌘ <span>Help me code a website</span></button><button onClick={()=>setLandingDraft("Explain a difficult topic step by step.")}>∑ <span>Explain a topic</span></button><button onClick={()=>setLandingDraft("Help me plan a creative project.")}>✳ <span>Plan a project</span></button></div></div> : <div className="guest-messages">{guestMessages.map((m,i)=><article className="guest-user-message" key={m.createdAt+"-"+i}><div className="guest-message-avatar">Y</div><div><b>You</b><p>{m.content}</p></div></article>)}</div>}
+          {guestMessages.length===0 ? <div className="guest-welcome"><div className="guest-welcome-mark"><Logo /></div><span className="eyebrow">YOUR AI WORKSPACE</span><h1>What would you like<br/><em>to explore?</em></h1><p>Start a conversation in the NUVIO chat workspace.</p><div className="guest-suggestions"><button onClick={()=>setLandingDraft("Help me build a website with React.")}>⌘ <span>Help me code a website</span></button><button onClick={()=>setLandingDraft("Explain a difficult topic step by step.")}>∑ <span>Explain a topic</span></button><button onClick={()=>setLandingDraft("Help me plan a creative project.")}>✳ <span>Plan a project</span></button></div></div> : <div className="guest-messages" aria-live="polite">{guestMessages.map((m,i)=><article className={`guest-${m.role}-message`} key={m.createdAt+"-"+i}><div className="guest-message-avatar">{m.role==="user"?"Y":"N"}</div><div><b>{m.role==="user"?"You":"NUVIO"}</b><p>{m.content}</p></div></article>)}</div>}{busy&&<div className="thinking" role="status"><span/> NUVIO is thinking…</div>}
         </div>
         <div className="guest-composer-wrap">
-          <div className="guest-backend-notice"><span/> AI replies are not connected yet. Your messages stay in this temporary preview and are not sent to an AI service.</div>
-          <form className="guest-composer" onSubmit={e=>{e.preventDefault();const content=landingDraft.trim();if(!content)return;setGuestMessages(items=>[...items,{role:"user",content,createdAt:Date.now()}]);setLandingDraft("");}}>
+          {error ? <div className="global-error">{error}<button onClick={()=>setError("")}>Dismiss</button></div> : health?.model_ready===false ? <div className="guest-backend-notice"><span/> NUVIO’s AI model is not configured on the backend yet. Connect a model provider in Back4App to enable replies.</div> : <div className="guest-backend-notice"><span/> Guest chat is connected. Recent messages are sent as context so NUVIO can follow the conversation.</div>}
+          <form className="guest-composer" onSubmit={e=>{e.preventDefault();sendGuestMessage();}}>
             <textarea value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();e.currentTarget.form?.requestSubmit();}}} rows={2} maxLength={12000} placeholder="Message NUVIO…" aria-label="Message NUVIO"/>
-            <div className="guest-composer-footer"><span>Enter to send · Shift + Enter for a new line</span><button type="submit" disabled={!landingDraft.trim()} aria-label="Send message">↑</button></div>
+            <div className="guest-composer-footer"><span>Enter to send · Shift + Enter for a new line</span><button type="submit" disabled={!landingDraft.trim()||busy} aria-label="Send message">{busy?"…":"↑"}</button></div>
           </form>
-          <p className="guest-disclaimer">Guest preview · Messages are temporary and disappear when you leave this page.</p>
+          <p className="guest-disclaimer">Guest preview · Recent messages are used as context during this conversation. Messages disappear when you leave this page.</p>
         </div>
       </section>
     </main>

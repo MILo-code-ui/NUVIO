@@ -230,7 +230,7 @@ export default function App() {
       <button className="guest-back" onClick={()=>setGuestChatOpen(false)}>← Back to NUVIO home</button>
     </aside>
     <main className="guest-chat-main">
-      <header className="guest-chat-top"><button className="guest-mobile-back" onClick={()=>setGuestChatOpen(false)}>← Home</button><div><b>New conversation</b><small>NUVIO guest workspace</small></div><span className="guest-alpha">GUEST PREVIEW</span></header>
+      <header className="guest-chat-top"><button className="guest-mobile-back" onClick={()=>setGuestChatOpen(false)}>← Home</button><div className="guest-chat-heading"><b>New conversation</b><small>NUVIO guest workspace</small></div><div className="guest-account-actions"><button className="guest-login" onClick={()=>{setAuthMode("login");setShowAuth(true);setGuestChatOpen(false);}}>Log in</button><button className="guest-signup" onClick={()=>{setAuthMode("register");setShowAuth(true);setGuestChatOpen(false);}}>Sign up</button></div><span className="guest-alpha">GUEST PREVIEW</span></header>
       <section className="guest-chat-body">
         <div className="guest-message-list">
           {guestMessages.length===0 ? <div className="guest-welcome"><div className="guest-welcome-mark"><Logo /></div><span className="eyebrow">YOUR AI WORKSPACE</span><h1>What would you like<br/><em>to explore?</em></h1><p>Start a conversation in the NUVIO chat workspace.</p><div className="guest-suggestions"><button onClick={()=>setLandingDraft("Help me build a website with React.")}>⌘ <span>Help me code a website</span></button><button onClick={()=>setLandingDraft("Explain a difficult topic step by step.")}>∑ <span>Explain a topic</span></button><button onClick={()=>setLandingDraft("Help me plan a creative project.")}>✳ <span>Plan a project</span></button></div></div> : <div className="guest-messages">{guestMessages.map((m,i)=><article className="guest-user-message" key={m.createdAt+"-"+i}><div className="guest-message-avatar">Y</div><div><b>You</b><p>{m.content}</p></div></article>)}</div>}
@@ -249,7 +249,7 @@ export default function App() {
 
   if (!user && !showAuth) return <div className="landing-page">
     <div className="landing-orb landing-orb-one" /><div className="landing-orb landing-orb-two" />
-    <header className="landing-nav"><Logo /><nav><a href="#chat">Chat</a><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a></nav><button className="landing-signin" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Sign in <span>↗</span></button></header>
+    <header className="landing-nav"><Logo /><nav><a href="#chat">Chat</a><a href="#capabilities">Explore</a><a href="#how-it-works">About</a></nav><div className="landing-account-actions"><button className="landing-login" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Log in</button><button className="landing-signup" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Sign up</button></div></header>
     <main className="landing-main">
       <div className="landing-kicker"><span className="live-dot" /> A NEW KIND OF AI WORKSPACE <span className="kicker-line" /></div>
       <h1>Make room for<br/><span>what’s next.</span></h1>

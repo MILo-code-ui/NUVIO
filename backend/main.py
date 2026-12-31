@@ -398,7 +398,8 @@ def health():
         "image_models_configured": sum(1 for profile in MODEL_PROFILES if profile["vision"] and resolve_model(profile["id"], "free")),
         "web_search_ready": bool(BRAVE_KEY),
         "github_public_inspection": True,
-        "version": "0.2.0",
+        "guest_chat_endpoint": "/api/guest/chat",
+        "version": "0.3.0",
     }
 
 

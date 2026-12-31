@@ -155,6 +155,11 @@ class ChatInput(BaseModel):
     model_id: str = Field(default="nuvio-core", min_length=2, max_length=48)
 
 
+class GuestChatInput(BaseModel):
+    messages: list[dict] = Field(min_length=1, max_length=24)
+    model_id: str = Field(default="nuvio-core", min_length=2, max_length=48)
+
+
 class ImageInput(BaseModel):
     conversation_id: str
     prompt: str = Field(default="Describe this image and answer my question.", max_length=4000)
@@ -477,6 +482,26 @@ def create_conversation(payload: ConversationInput, request: Request):
             (conversation_id, user["id"], payload.title.strip() or "New conversation", json.dumps([]), now),
         )
     return {"conversation": {"id": conversation_id, "title": payload.title, "messages": [], "updatedAt": now}}
+
+
+@app.post("/api/guest/chat")
+async def guest_chat(payload: GuestChatInput):
+    # Guest conversations are stateless on the server. The browser sends only
+    # the recent user/assistant turns, allowing context without creating accounts.
+    messages = []
+    for item in payload.messages[-24:]:
+        if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+            continue
+        content = item.get("content")
+        if not isinstance(content, str) or not content.strip():
+            continue
+        if len(content) > 12000:
+            raise HTTPException(400, "A message is too long.")
+        messages.append({"role": item["role"], "content": content})
+    if not messages or messages[-1]["role"] != "user":
+        raise HTTPException(400, "Send a message to start the guest conversation.")
+    answer = await request_model(messages, payload.model_id, "free")
+    return {"answer": answer, "model_id": payload.model_id, "tier": "free"}
 
 
 @app.post("/api/chat")

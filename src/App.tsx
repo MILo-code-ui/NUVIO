@@ -59,6 +59,7 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState("");
   const [draft, setDraft] = useState("");
+  const [landingDraft, setLandingDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -226,7 +227,7 @@ export default function App() {
       <div className="landing-actions"><button className="landing-primary" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Enter NUVIO <span>→</span></button><a className="landing-secondary" href="#capabilities">Explore what you can do <span>↓</span></a></div>
       <div className="landing-preview">
         <div className="preview-top"><div className="preview-brand"><Logo small /></div><div className="preview-status"><i/> YOUR CREATIVE SPACE</div></div>
-        <div className="preview-content"><div className="preview-side"><span className="preview-side-logo">◇</span><i/><i/><i/><i/></div><div className="preview-center"><span className="preview-overline">A LITTLE MORE POSSIBLE</span><b>Where will your<br/><em>curiosity</em> take you?</b><div className="preview-prompt"><span>Ask, imagine, build…</span><span className="preview-send">↑</span></div><div className="preview-chips"><span>⌘ &nbsp; Code</span><span>⌕ &nbsp; Research</span><span>∑ &nbsp; Learn</span></div></div></div>
+        <div className="preview-content"><div className="preview-side"><span className="preview-side-logo">◇</span><i/><i/><i/><i/></div><div className="preview-center"><span className="preview-overline">A LITTLE MORE POSSIBLE</span><b>Where will your<br/><em>curiosity</em> take you?</b><form className="preview-prompt" onSubmit={e=>{e.preventDefault();setDraft(landingDraft);setAuthMode("register");setShowAuth(true);}}><input aria-label="Write a message for NUVIO" value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} placeholder="Message NUVIO…" /><button className="preview-send" type="submit" aria-label="Start chatting">↑</button></form><div className="preview-chips"><span>⌘ &nbsp; Code</span><span>⌕ &nbsp; Research</span><span>∑ &nbsp; Learn</span></div></div></div>
       </div>
       <div className="landing-scroll-note"><span/> SCROLL TO EXPLORE <span/></div>
     </main>

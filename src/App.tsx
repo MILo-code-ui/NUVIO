@@ -60,6 +60,8 @@ export default function App() {
   const [activeId, setActiveId] = useState("");
   const [draft, setDraft] = useState("");
   const [landingDraft, setLandingDraft] = useState("");
+  const [guestChatOpen, setGuestChatOpen] = useState(false);
+  const [guestMessages, setGuestMessages] = useState<{role:"user";content:string;createdAt:number}[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -217,6 +219,34 @@ export default function App() {
     setPage("Chat");
   }
 
+  if (!user && guestChatOpen) return <div className="guest-chat-shell">
+    <aside className="guest-chat-sidebar">
+      <div className="guest-chat-brand"><Logo /></div>
+      <button className="guest-new-chat" onClick={()=>{setGuestMessages([]);setLandingDraft("");}}>＋ New chat</button>
+      <div className="guest-side-label">WORKSPACE</div>
+      <div className="guest-nav-active">◉ <b>Chat</b></div>
+      <div className="guest-side-label">CONVERSATION</div>
+      <div className="guest-empty-history">Your messages will appear here.</div>
+      <button className="guest-back" onClick={()=>setGuestChatOpen(false)}>← Back to NUVIO home</button>
+    </aside>
+    <main className="guest-chat-main">
+      <header className="guest-chat-top"><button className="guest-mobile-back" onClick={()=>setGuestChatOpen(false)}>← Home</button><div><b>New conversation</b><small>NUVIO guest workspace</small></div><span className="guest-alpha">GUEST PREVIEW</span></header>
+      <section className="guest-chat-body">
+        <div className="guest-message-list">
+          {guestMessages.length===0 ? <div className="guest-welcome"><div className="guest-welcome-mark"><Logo /></div><span className="eyebrow">YOUR AI WORKSPACE</span><h1>What would you like<br/><em>to explore?</em></h1><p>Start a conversation in the NUVIO chat workspace.</p><div className="guest-suggestions"><button onClick={()=>setLandingDraft("Help me build a website with React.")}>⌘ <span>Help me code a website</span></button><button onClick={()=>setLandingDraft("Explain a difficult topic step by step.")}>∑ <span>Explain a topic</span></button><button onClick={()=>setLandingDraft("Help me plan a creative project.")}>✳ <span>Plan a project</span></button></div></div> : <div className="guest-messages">{guestMessages.map((m,i)=><article className="guest-user-message" key={m.createdAt+"-"+i}><div className="guest-message-avatar">Y</div><div><b>You</b><p>{m.content}</p></div></article>)}</div>}
+        </div>
+        <div className="guest-composer-wrap">
+          <div className="guest-backend-notice"><span/> AI replies are not connected yet. Your messages stay in this temporary preview and are not sent to an AI service.</div>
+          <form className="guest-composer" onSubmit={e=>{e.preventDefault();const content=landingDraft.trim();if(!content)return;setGuestMessages(items=>[...items,{role:"user",content,createdAt:Date.now()}]);setLandingDraft("");}}>
+            <textarea value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();e.currentTarget.form?.requestSubmit();}}} rows={2} maxLength={12000} placeholder="Message NUVIO…" aria-label="Message NUVIO"/>
+            <div className="guest-composer-footer"><span>Enter to send · Shift + Enter for a new line</span><button type="submit" disabled={!landingDraft.trim()} aria-label="Send message">↑</button></div>
+          </form>
+          <p className="guest-disclaimer">Guest preview · Messages are temporary and disappear when you leave this page.</p>
+        </div>
+      </section>
+    </main>
+  </div>;
+
   if (!user && !showAuth) return <div className="landing-page">
     <div className="landing-orb landing-orb-one" /><div className="landing-orb landing-orb-two" />
     <header className="landing-nav"><Logo /><nav><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a></nav><button className="landing-signin" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Sign in <span>↗</span></button></header>
@@ -227,7 +257,7 @@ export default function App() {
       <div className="landing-actions"><button className="landing-primary" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Enter NUVIO <span>→</span></button><a className="landing-secondary" href="#capabilities">Explore what you can do <span>↓</span></a></div>
       <div className="landing-preview">
         <div className="preview-top"><div className="preview-brand"><Logo small /></div><div className="preview-status"><i/> YOUR CREATIVE SPACE</div></div>
-        <div className="preview-content"><aside className="preview-side"><span className="preview-side-logo">◇</span><span className="preview-side-heading">WORKSPACE</span><button className="preview-side-chat" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>◉ <b>Chat</b></button><button className="preview-side-new" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>＋ New chat</button><span className="preview-side-heading preview-recent-heading">RECENT</span><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Welcome to NUVIO</button><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Explore ideas</button><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>My projects</button></aside><div className="preview-center"><div className="chat-preview-head"><span className="preview-overline">NEW CONVERSATION</span><span className="chat-preview-model">NUVIO · CORE</span></div><div className="chat-preview-thread"><div className="chat-preview-assistant"><span className="chat-preview-avatar">N</span><div><b>NUVIO</b><p>Hi! What would you like to explore today? I can help you learn, research ideas, or work through a coding project.</p></div></div>{landingDraft.trim()&&<div className="chat-preview-user"><span className="chat-preview-avatar">Y</span><div><b>You</b><p>{landingDraft}</p></div></div>}</div><form className="preview-prompt" onSubmit={e=>{e.preventDefault();if(!landingDraft.trim())return;setDraft(landingDraft);setAuthMode("register");setShowAuth(true);}}><input aria-label="Write a message for NUVIO" value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} placeholder="Message NUVIO…" /><button className="preview-send" type="submit" aria-label="Continue to chat" disabled={!landingDraft.trim()}>↑</button></form><div className="preview-chips"><span>⌘ &nbsp; Code</span><span>⌕ &nbsp; Research</span><span>∑ &nbsp; Learn</span></div></div></div>
+        <div className="preview-content"><aside className="preview-side"><span className="preview-side-logo">◇</span><span className="preview-side-heading">WORKSPACE</span><button className="preview-side-chat" type="button" onClick={()=>setGuestChatOpen(true)}>◉ <b>Chat</b></button><button className="preview-side-new" type="button" onClick={()=>setGuestChatOpen(true)}>＋ New chat</button><span className="preview-side-heading preview-recent-heading">RECENT</span><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Welcome to NUVIO</button><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>Explore ideas</button><button className="preview-side-history" type="button" onClick={()=>{setAuthMode("register");setShowAuth(true);}}>My projects</button></aside><div className="preview-center"><div className="chat-preview-head"><span className="preview-overline">NEW CONVERSATION</span><span className="chat-preview-model">NUVIO · CORE</span></div><div className="chat-preview-thread"><div className="chat-preview-assistant"><span className="chat-preview-avatar">N</span><div><b>NUVIO</b><p>Hi! What would you like to explore today? I can help you learn, research ideas, or work through a coding project.</p></div></div>{landingDraft.trim()&&<div className="chat-preview-user"><span className="chat-preview-avatar">Y</span><div><b>You</b><p>{landingDraft}</p></div></div>}</div><form className="preview-prompt" onSubmit={e=>{e.preventDefault();if(!landingDraft.trim())return;setGuestChatOpen(true);}}><input aria-label="Write a message for NUVIO" value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} placeholder="Message NUVIO…" /><button className="preview-send" type="submit" aria-label="Continue to chat" disabled={!landingDraft.trim()}>↑</button></form><div className="preview-chips"><span>⌘ &nbsp; Code</span><span>⌕ &nbsp; Research</span><span>∑ &nbsp; Learn</span></div></div></div>
       </div>
       <div className="landing-scroll-note"><span/> SCROLL TO EXPLORE <span/></div>
     </main>

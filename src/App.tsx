@@ -249,7 +249,7 @@ export default function App() {
 
   if (!user && !showAuth) return <div className="landing-page">
     <div className="landing-orb landing-orb-one" /><div className="landing-orb landing-orb-two" />
-    <header className="landing-nav"><Logo /><nav><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a></nav><button className="landing-signin" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Sign in <span>↗</span></button></header>
+    <header className="landing-nav"><Logo /><nav><a href="#chat">Chat</a><a href="#capabilities">Capabilities</a><a href="#how-it-works">How it works</a></nav><button className="landing-signin" onClick={()=>{setAuthMode("login");setShowAuth(true);}}>Sign in <span>↗</span></button></header>
     <main className="landing-main">
       <div className="landing-kicker"><span className="live-dot" /> A NEW KIND OF AI WORKSPACE <span className="kicker-line" /></div>
       <h1>Make room for<br/><span>what’s next.</span></h1>
@@ -261,6 +261,7 @@ export default function App() {
       </div>
       <div className="landing-scroll-note"><span/> SCROLL TO EXPLORE <span/></div>
     </main>
+    <section className="landing-bottom landing-chat-section" id="chat"><span className="eyebrow">NUVIO CHAT</span><h2>Start with a question.<br/><span>Go wherever it leads.</span></h2><p>Chat is the heart of NUVIO. Start a conversation, explore an idea, or work through a coding problem in your own workspace.</p><form className="preview-prompt landing-chat-prompt" onSubmit={e=>{e.preventDefault();if(!landingDraft.trim())return;setGuestChatOpen(true);}}><input aria-label="Write a message to start a NUVIO chat" value={landingDraft} onChange={e=>setLandingDraft(e.target.value)} placeholder="Ask NUVIO anything…" /><button className="preview-send" type="submit" aria-label="Open chat" disabled={!landingDraft.trim()}>↑</button></form><div className="landing-chat-actions"><button className="landing-primary" onClick={()=>setGuestChatOpen(true)}>Open Chat <span>→</span></button><span>Guest preview · No account needed to explore the chat interface</span></div></section>
     <section className="landing-capabilities" id="capabilities"><div className="section-intro"><span className="eyebrow">ONE WORKSPACE. MANY DIRECTIONS.</span><h2>From first thought<br/>to <span>finished work.</span></h2><p>Bring your questions and your curiosity. NUVIO gives you a focused place to make progress.</p></div><div className="capability-grid">
       <article><span>⌘</span><small>01 / BUILD</small><h3>Code with clarity.</h3><p>Explore repositories, understand source files and work through coding problems.</p></article>
       <article><span>⌕</span><small>02 / DISCOVER</small><h3>Research deeper.</h3><p>Explore public web information and follow sources back to where they began.</p></article>

@@ -22,8 +22,24 @@ const request = async (path: string, init: RequestInit = {}) => {
     credentials: "include",
     headers: { "Content-Type": "application/json", ...(init.headers || {}) }
   });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+  const contentType = response.headers.get("content-type") || "";
+  const responseText = await response.text();
+  let data: { detail?: string } = {};
+  if (contentType.includes("application/json") && responseText) {
+    try { data = JSON.parse(responseText) as { detail?: string }; } catch { /* Keep the status-based message below. */ }
+  }
+  if (!response.ok) {
+    if (response.status === 405) {
+      throw new Error("The backend host does not recognize this NUVIO API route (405). The backend deployment is outdated or its service URL is incorrect. Check the backend deployment and /api/health endpoint.");
+    }
+    if (response.status === 404 && !data.detail) {
+      throw new Error("The NUVIO API route was not found (404). Check that VITE_API_URL points to the backend service, not the website.");
+    }
+    throw new Error(data.detail || `NUVIO API request failed (${response.status}). Please check the backend service.`);
+  }
+  if (!contentType.includes("application/json")) {
+    throw new Error("The NUVIO backend returned an unexpected response. Check that VITE_API_URL points to the FastAPI service.");
+  }
   return data;
 };
 

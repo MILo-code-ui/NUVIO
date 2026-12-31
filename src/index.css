@@ -180,3 +180,7 @@
 .billing-options{display:flex;gap:7px;flex-wrap:wrap;margin:18px 0}
 .billing-options span{padding:7px 10px;border:1px solid rgba(150,190,224,.17);border-radius:20px;color:#b6c9dc;font-size:9px}
 @media(max-width:620px){.plans-grid{grid-template-columns:1fr}.plan-card p{min-height:0}.composer-tools select{flex:1;min-width:145px}.tier-indicator{margin-left:0}}
+
+
+/* Interactive landing-page chat entry */
+.preview-prompt input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;color:#e6f4ff;font:inherit;font-size:12px}.preview-prompt input::placeholder{color:#7f98b1}.preview-prompt:focus-within{border-color:rgba(91,211,246,.55);box-shadow:0 0 0 3px rgba(91,211,246,.07)}.preview-send{border:0;cursor:pointer;flex:0 0 29px}.preview-send:hover{filter:brightness(1.12)}

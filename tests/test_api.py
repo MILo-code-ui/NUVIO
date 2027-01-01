@@ -36,6 +36,12 @@ def register(client: TestClient, username: str):
     return response
 
 
+def test_health_path_accepts_platform_options_probe(client: TestClient):
+    response = client.options("/api/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
 def test_health_reports_unconfigured_services(client: TestClient):
     response = client.get("/api/health")
     assert response.status_code == 200

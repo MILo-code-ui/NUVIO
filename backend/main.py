@@ -449,6 +449,12 @@ async def analyze_image(payload: ImageInput, request: Request):
     return {"answer":answer,"model_id":payload.model_id,"tier":tier}
 
 
+@app.options("/api/health")
+def health_options():
+    # Back4App probes the configured health path with OPTIONS.
+    return {"status": "ok"}
+
+
 @app.get("/api/health")
 def health():
     return {

@@ -41,7 +41,6 @@ function bindEvents() {
   elements["message-input"].addEventListener("input", resizeComposer);
   elements["message-input"].addEventListener("keydown", handleComposerKeys);
   elements["new-chat"].addEventListener("click", startNewChat);
-  elements["account-button"].addEventListener("click", openAuthDialog);
   elements["top-account-button"].addEventListener("click", handleAccountButton);
   elements["guest-signin"].addEventListener("click", openAuthDialog);
   elements["toggle-sidebar"].addEventListener("click", toggleSidebar);

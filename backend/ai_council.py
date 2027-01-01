@@ -96,7 +96,7 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
         from ai_mind import mind_directive
     system = ("You are a specialist in NUVIO's multi-model council. Be accurate, safe, "
               "independent, and transparent about uncertainty. Do not claim tool use. "
-              f"NUVIO mode: {mode_id}; tier: {tier}.\\n" + mind_directive(question, mode_id))
+              f"NUVIO mode: {mode_id}; tier: {tier}.\n" + mind_directive(question, mode_id))
     drafts = await asyncio.gather(*[
         _safe_ask(p, system, f"Answer independently.\nConversation:\n{context}") for p in providers
     ])

@@ -22,7 +22,7 @@ def mind_directive(user_text: str, mode_id: str = "nuvio-core") -> str:
     """Return bounded autonomy instructions shared by every provider route."""
     task = classify_task(user_text)
     common = (
-        "NUVIO MIND OPERATING POLICY:\\n"
+        "NUVIO MIND OPERATING POLICY:\n"
         "Act as an autonomous task-solving software agent, not passive autocomplete. "
         "Infer the goal, identify constraints, choose a sensible approach, and make "
         "reasonable low-risk decisions without unnecessary questions. Keep a concise "
@@ -53,4 +53,4 @@ def mind_directive(user_text: str, mode_id: str = "nuvio-core") -> str:
         specialist = "LANGUAGE ROUTE: Preserve meaning, register, names, formatting, and context."
     else:
         specialist = "GENERAL ROUTE: Choose the most useful format and level of detail. Prioritize a complete answer and actionable next steps."
-    return f"{common}\\n{specialist}\\nCurrent task family: {task}. Selected mode: {mode_id}."
+    return f"{common}\n{specialist}\nCurrent task family: {task}. Selected mode: {mode_id}."

@@ -271,7 +271,7 @@ def prepare_model_messages(messages, model_id: str):
     except ImportError:
         from ai_mind import mind_directive
     latest_user = next((str(x.get("content", "")) for x in reversed(safe_messages) if x["role"] == "user"), "")
-    system["content"] += "\\n\\n" + mind_directive(latest_user, model_id)
+    system["content"] += "\n\n" + mind_directive(latest_user, model_id)
     return [system, *safe_messages]
 
 

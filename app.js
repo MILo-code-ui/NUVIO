@@ -199,10 +199,131 @@ function createMessageElement(message) {
   name.textContent = message.role === "assistant" ? "NUVIO" : "You";
   const content = document.createElement("div");
   content.className = "message-content";
-  content.textContent = message.content;
+  renderRichText(content, message.content);
   body.append(name, content);
+  if (message.role === "assistant") {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "message-action";
+    copy.textContent = "Copy";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(String(message.content || ""));
+        copy.textContent = "Copied";
+        window.setTimeout(() => { copy.textContent = "Copy"; }, 1400);
+      } catch { copy.textContent = "Copy unavailable"; }
+    });
+    actions.append(copy);
+    body.append(actions);
+  }
   article.append(avatar, body);
   return article;
+}
+
+/** Render safe Markdown using DOM nodes; never inject model HTML. */
+function renderRichText(container, source) {
+  const lines = String(source || "").replace(/\r\n?/g, "\n").split("\n");
+  let paragraph = [];
+  let list = null;
+  let code = null;
+  let language = "";
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const p = document.createElement("p");
+    appendInlineText(p, paragraph.join(" "));
+    container.append(p);
+    paragraph = [];
+  };
+  const flushList = () => { if (list) container.append(list); list = null; };
+  const flushCode = () => {
+    const block = document.createElement("div");
+    block.className = "code-block";
+    const header = document.createElement("div");
+    header.className = "code-block-header";
+    const label = document.createElement("span");
+    label.textContent = language || "Code";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "message-action";
+    button.textContent = "Copy code";
+    const pre = document.createElement("pre");
+    const codeNode = document.createElement("code");
+    codeNode.textContent = code.join("\n");
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(codeNode.textContent);
+        button.textContent = "Copied";
+        window.setTimeout(() => { button.textContent = "Copy code"; }, 1400);
+      } catch { button.textContent = "Copy unavailable"; }
+    });
+    header.append(label, button);
+    pre.append(codeNode);
+    block.append(header, pre);
+    container.append(block);
+    code = null;
+    language = "";
+  };
+  for (const line of lines) {
+    if (line.trimStart().slice(0, 3) === String.fromCharCode(96, 96, 96)) {
+      flushParagraph();
+      flushList();
+      if (code === null) { code = []; language = line.trim().slice(3).trim(); }
+      else flushCode();
+      continue;
+    }
+    if (code !== null) { code.push(line); continue; }
+    if (!line.trim()) { flushParagraph(); flushList(); continue; }
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      flushParagraph(); flushList();
+      const node = document.createElement("h" + heading[1].length);
+      appendInlineText(node, heading[2]);
+      container.append(node);
+      continue;
+    }
+    const unordered = line.match(/^\s*[-*]\s+(.+)$/);
+    const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (unordered || ordered) {
+      flushParagraph();
+      const tag = ordered ? "ol" : "ul";
+      if (!list || list.tagName.toLowerCase() !== tag) { flushList(); list = document.createElement(tag); }
+      const item = document.createElement("li");
+      appendInlineText(item, (unordered || ordered)[1]);
+      list.append(item);
+      continue;
+    }
+    flushList();
+    paragraph.push(line.trim());
+  }
+  flushParagraph();
+  flushList();
+  if (code !== null) flushCode();
+}
+
+function appendInlineText(parent, text) {
+  const pattern = /(\*\*[^*]+\*\*|\x60[^\x60]+\x60|\*[^*\n]+\*|https?:\/\/[^\s<]+)/g;
+  let cursor = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > cursor) parent.append(document.createTextNode(text.slice(cursor, match.index)));
+    const token = match[0];
+    let node;
+    if (token.startsWith("**")) { node = document.createElement("strong"); node.textContent = token.slice(2, -2); }
+    else if (token.charCodeAt(0) === 96) { node = document.createElement("code"); node.textContent = token.slice(1, -1); }
+    else if (token.startsWith("*")) { node = document.createElement("em"); node.textContent = token.slice(1, -1); }
+    else {
+      node = document.createElement("a");
+      node.href = token;
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+      node.textContent = token;
+    }
+    parent.append(node);
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < text.length) parent.append(document.createTextNode(text.slice(cursor)));
 }
 
 async function handleMessageSubmit(event) {

@@ -74,13 +74,38 @@ app.add_middleware(
     allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type"],
 )
+def session_cookie_settings(frontend_origin: str, secure_override=None, same_site_override=None):
+    """Choose cookie attributes that work for local HTTP and deployed HTTPS frontends."""
+    secure_default = urlparse(frontend_origin).scheme == "https"
+    if secure_override is None:
+        secure = secure_default
+    else:
+        value = str(secure_override).strip().lower()
+        if value not in {"true", "false"}:
+            raise ValueError("COOKIE_SECURE must be true or false.")
+        secure = value == "true"
+
+    same_site = str(same_site_override or ("none" if secure else "lax")).strip().lower()
+    if same_site not in {"lax", "strict", "none"}:
+        raise ValueError("COOKIE_SAMESITE must be lax, strict, or none.")
+    if same_site == "none" and not secure:
+        raise ValueError("COOKIE_SAMESITE=none requires COOKIE_SECURE=true.")
+    return secure, same_site
+
+
+COOKIE_SECURE, COOKIE_SAMESITE = session_cookie_settings(
+    FRONTEND_ORIGIN,
+    os.getenv("COOKIE_SECURE"),
+    os.getenv("COOKIE_SAMESITE"),
+)
+
 if SESSION_SECRET:
     app.add_middleware(
         SessionMiddleware,
         secret_key=SESSION_SECRET,
         session_cookie="nuvio_session",
-        same_site="lax",
-        https_only=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+        same_site=COOKIE_SAMESITE,
+        https_only=COOKIE_SECURE,
         max_age=60 * 60 * 24 * 14,
     )
 

@@ -19,6 +19,14 @@ def client():
     return TestClient(main.app)
 
 
+def test_session_cookie_policy_supports_cross_site_https_deployment():
+    assert main.session_cookie_settings("https://milo-code-ui.github.io") == (True, "none")
+    assert main.session_cookie_settings("http://localhost:5173") == (False, "lax")
+    assert main.session_cookie_settings("https://example.com", "true", "strict") == (True, "strict")
+    with pytest.raises(ValueError, match="requires COOKIE_SECURE=true"):
+        main.session_cookie_settings("http://localhost:5173", "false", "none")
+
+
 def register(client: TestClient, username: str):
     response = client.post(
         "/api/auth/register",

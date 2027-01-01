@@ -10,7 +10,7 @@ NUVIO/
 ├── style.css                  # All frontend styles
 ├── app.js                     # Frontend behavior, split into named functions
 ├── backend/
-│   ├── main.py                # API routes and backend helper functions
+│   ├── main.py                # API routes and backend helper functions\n│   ├── ai_council.py          # Multi-provider answer/review/synthesis engine
 │   ├── requirements.txt
 │   └── .env.example
 ├── render.yaml                # Optional Render backend deployment
@@ -69,7 +69,7 @@ node --check app.js
 - Web search requires a server-side \`BRAVE_SEARCH_API_KEY\`.
 - Image analysis requires a mapped vision-capable provider model.
 - Premium billing is disabled; no payments are accepted.
-- NUVIO's original foundation model has not yet been trained. The current adapter connects to an external compatible inference server.
+- Multi-model council is disabled by default and requires separate provider API credentials; API usage may incur charges.\n- NUVIO's original foundation model has not yet been trained. The current adapter connects to an external compatible inference server.
 
 Render Free services can sleep when idle and use ephemeral local storage. Treat this as an alpha deployment, not durable production hosting.
 

@@ -301,6 +301,15 @@ def resolve_model(model_id: str, tier: str):
 
 
 async def request_model(messages, model_id: str, tier: str):
+    # Opt-in: multi-provider calls can incur several separate API charges.
+    council_enabled = os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true"
+    is_vision = model_id in {profile["id"] for profile in MODEL_PROFILES if profile["vision"]}
+    if council_enabled and not is_vision:
+        from ai_council import run_council
+        try:
+            return await run_council(messages, model_id, tier)
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc))
     config = resolve_model(model_id, tier)
     if not config:
         raise HTTPException(503, f"{model_id} is not configured for the {tier} tier yet. Configure NUVIO_MODEL_MAP_JSON on the backend.")

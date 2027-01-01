@@ -1,73 +1,87 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2216%22 fill=%22%2307111f%22/%3E%3Cpath d=%22M15 46V18h7l20 18V18h7v28h-7L22 28v18z%22 fill=%22%2375dcff%22/%3E%3C/svg%3E" />
-    <meta name="theme-color" content="#07111f" />
-    <meta name="color-scheme" content="dark" />
-    <meta property="og:title" content="NUVIO — Make room for what’s next" />
-    <meta property="og:description" content="One thoughtful AI workspace to explore ideas, research the web, learn and build." />
-    <meta name="application-name" content="NUVIO" />
-    <meta name="description" content="NUVIO — an all-in-one AI workspace for thinking, learning, researching and building." />
-    <title>NUVIO — Intelligence for everything</title>
-    <style>
-      :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#07111f;color:#edf6ff;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
-      *{box-sizing:border-box}
-      body{margin:0;min-width:320px;min-height:100vh}
-      a{color:inherit}
-      .fallback-page{min-height:100vh;background:radial-gradient(ellipse at 75% 0%,rgba(70,151,215,.18),transparent 42%),#07111f}
-      .fallback-nav,.fallback-footer{width:min(1120px,100%);margin:auto;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-      .fallback-nav{border-bottom:1px solid rgba(157,188,220,.12)}
-      .fallback-brand{font-size:18px;font-weight:800;letter-spacing:3px}
-      .fallback-nav nav{display:flex;gap:28px}
-      .fallback-nav a,.fallback-footer a{color:#9db2c8;text-decoration:none;font-size:13px}
-      .fallback-hero{max-width:900px;margin:auto;padding:112px 24px 96px;text-align:center}
-      .fallback-label{color:#75d7f7;font-size:11px;font-weight:700;letter-spacing:2px}
-      .fallback-hero h1{font-size:clamp(54px,9vw,92px);line-height:1;letter-spacing:-5px;margin:26px 0}
-      .fallback-hero h1 span{background:linear-gradient(100deg,#5bd7f7,#9b8cff);background-clip:text;-webkit-background-clip:text;color:transparent}
-      .fallback-hero p{max-width:560px;margin:0 auto;color:#a6b8cb;font-size:16px;line-height:1.8}
-      .fallback-button{display:inline-block;margin-top:30px;padding:14px 20px;border-radius:9px;background:linear-gradient(115deg,#5bd4f5,#9b8bff);color:#061322;text-decoration:none;font-size:13px;font-weight:800}
-      .fallback-capabilities{max-width:1120px;margin:auto;padding:60px 28px 90px;border-top:1px solid rgba(157,188,220,.12)}
-      .fallback-capabilities h2{text-align:center;font-size:clamp(30px,5vw,46px);letter-spacing:-1.5px}
-      .fallback-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:38px}
-      .fallback-grid article{padding:22px;border:1px solid rgba(143,184,220,.16);border-radius:12px;background:rgba(16,36,58,.65)}
-      .fallback-grid h3{margin:0 0 10px;font-size:15px}
-      .fallback-grid p{margin:0;color:#9aafc4;font-size:12px;line-height:1.7}
-      .fallback-footer{border-top:1px solid rgba(157,188,220,.12);color:#718aa3;font-size:11px}
-      @media(max-width:680px){.fallback-nav,.fallback-footer{padding-left:18px;padding-right:18px}.fallback-nav nav{display:none}.fallback-hero{padding:85px 20px 70px}.fallback-hero h1{letter-spacing:-3px}.fallback-hero p{font-size:14px}.fallback-capabilities{padding:45px 18px 65px}.fallback-grid{grid-template-columns:repeat(2,1fr);gap:9px}.fallback-grid article{padding:16px}.fallback-footer{flex-wrap:wrap}}
-      @media(max-width:390px){.fallback-grid{grid-template-columns:1fr}}
-    </style>
-  </head>
-  <body>
-    <div id="root">
-      <div class="fallback-page">
-        <header class="fallback-nav">
-          <a class="fallback-brand" href="#home" aria-label="NUVIO home">NUVIO</a>
-          <nav aria-label="Main navigation"><a href="#capabilities">Capabilities</a><a href="#about">About</a></nav>
-          <a href="#capabilities">Explore NUVIO ↓</a>
-        </header>
-        <main id="home">
-          <section class="fallback-hero">
-            <div class="fallback-label">ONE THOUGHTFUL AI WORKSPACE</div>
-            <h1>Make room for<br><span>what’s next.</span></h1>
-            <p>Explore ideas, research the web, learn new things and bring your projects to life—all in one focused space.</p>
-            <a class="fallback-button" href="#capabilities">Discover what you can do <span aria-hidden="true">→</span></a>
-          </section>
-          <section class="fallback-capabilities" id="capabilities">
-            <div class="fallback-label" style="text-align:center">A PLACE FOR YOUR CURIOSITY</div>
-            <h2>From first thought to finished work.</h2>
-            <div class="fallback-grid">
-              <article><h3>Build with clarity</h3><p>Explore public repositories, understand source files and work through coding problems.</p></article>
-              <article><h3>Research deeper</h3><p>Explore public web information and follow sources back to where they began.</p></article>
-              <article><h3>Keep learning</h3><p>Break down difficult ideas, practice new skills and follow your questions.</p></article>
-              <article><h3>Make it real</h3><p>Shape ideas into plans, drafts and projects—one step at a time.</p></article>
-            </div>
-          </section>
-        </main>
-        <footer class="fallback-footer" id="about"><span>© 2026 NUVIO · Built for curious minds.</span><a href="https://github.com/MILo-code-ui/NUVIO">NUVIO is in private alpha</a></footer>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="NUVIO — a clear, multilingual AI workspace.">
+  <meta name="nuvio-api-url" content="">
+  <title>NUVIO — Chat</title>
+  <link rel="icon" href="public/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Chat sidebar">
+      <a class="brand" href="./" aria-label="NUVIO chat home"><span class="brand-mark">N</span><span>NUVIO</span></a>
+      <button class="new-chat-button" id="new-chat" type="button"><span>＋</span> New chat</button>
+      <div class="sidebar-label">RECENT</div>
+      <div class="conversation-list" id="conversation-list"><p class="muted small">Sign in to sync conversations.</p></div>
+      <div class="sidebar-bottom">
+        <div class="backend-status" id="backend-status"><span class="status-dot"></span><span>Checking connection…</span></div>
+        <button class="account-button" id="account-button" type="button">Sign in / Create account</button>
       </div>
-    </div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="toggle-sidebar" type="button" aria-label="Toggle sidebar">☰</button>
+        <div class="mobile-brand">NUVIO</div>
+        <div class="topbar-spacer"></div>
+        <label class="model-control"><span>MODEL</span><select id="model-select" aria-label="AI model"><option value="nuvio-core">NUVIO Core</option></select></label>
+        <button class="account-top-button" id="top-account-button" type="button">Sign in</button>
+      </header>
+
+      <section class="chat-layout" aria-label="Chat">
+        <div class="chat-scroll" id="chat-scroll">
+          <div class="welcome" id="welcome">
+            <div class="welcome-symbol">✳</div>
+            <p class="eyebrow">YOUR AI WORKSPACE</p>
+            <h1>What can I help you with?</h1>
+            <p class="welcome-copy">Ask a question, explore an idea, or start building something.</p>
+            <div class="starter-grid">
+              <button class="starter-card" type="button" data-prompt="Help me plan and build a coding project."><span>⌘</span><strong>Code with me</strong><small>Build, debug and understand code</small></button>
+              <button class="starter-card" type="button" data-prompt="Teach me a topic step by step."><span>∑</span><strong>Learn something</strong><small>Explore a new subject</small></button>
+              <button class="starter-card" type="button" data-prompt="Help me research a topic and identify reliable sources."><span>⌕</span><strong>Research a topic</strong><small>Explore questions and evidence</small></button>
+              <button class="starter-card" type="button" data-prompt="Help me develop a creative idea."><span>✧</span><strong>Create something</strong><small>Turn an idea into a plan</small></button>
+            </div>
+          </div>
+          <div class="messages" id="messages" aria-live="polite"></div>
+          <div class="typing-indicator hidden" id="typing-indicator"><span></span><span></span><span></span><em>NUVIO is thinking</em></div>
+          <div id="message-end"></div>
+        </div>
+
+        <div class="composer-area">
+          <div class="notice hidden" id="notice" role="status"></div>
+          <form class="composer" id="composer-form">
+            <textarea id="message-input" rows="1" maxlength="12000" placeholder="Message NUVIO…" aria-label="Message NUVIO"></textarea>
+            <div class="composer-footer">
+              <span class="composer-hint">NUVIO can make mistakes. Check important information.</span>
+              <button class="send-button" id="send-button" type="submit" aria-label="Send message">↑</button>
+            </div>
+          </form>
+          <p class="guest-note" id="guest-note">Guest chat · <button type="button" id="guest-signin">Sign in to save your conversations</button></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="auth-dialog" id="auth-dialog">
+    <form class="auth-card" id="auth-form" method="dialog">
+      <button class="dialog-close" id="close-auth" type="button" aria-label="Close">×</button>
+      <div class="brand auth-brand"><span class="brand-mark">N</span><span>NUVIO</span></div>
+      <h2 id="auth-title">Welcome back</h2>
+      <p class="muted" id="auth-description">Sign in to access your saved conversations.</p>
+      <label class="field-label" for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" minlength="3" maxlength="24" required>
+      <label class="field-label" for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required>
+      <p class="auth-error" id="auth-error" role="alert"></p>
+      <button class="primary-button" id="auth-submit" type="submit">Sign in</button>
+      <p class="auth-switch"><span id="auth-switch-copy">New to NUVIO?</span> <button type="button" id="auth-switch">Create an account</button></p>
+      <p class="tiny muted">Use a unique password. This alpha account is not a substitute for a password manager.</p>
+    </form>
+  </dialog>
+</body>
 </html>

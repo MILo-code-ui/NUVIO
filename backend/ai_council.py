@@ -90,9 +90,13 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
         raise RuntimeError("Multi-model council is enabled but no valid providers are configured.")
     question = next((str(x.get("content", "")) for x in reversed(messages) if x.get("role") == "user"), "")
     context = json.dumps(messages[-12:], ensure_ascii=False)[:24000]
+    try:
+        from .ai_mind import mind_directive
+    except ImportError:
+        from ai_mind import mind_directive
     system = ("You are a specialist in NUVIO's multi-model council. Be accurate, safe, "
               "independent, and transparent about uncertainty. Do not claim tool use. "
-              f"NUVIO mode: {mode_id}; tier: {tier}.")
+              f"NUVIO mode: {mode_id}; tier: {tier}.\\n" + mind_directive(question, mode_id))
     drafts = await asyncio.gather(*[
         _safe_ask(p, system, f"Answer independently.\nConversation:\n{context}") for p in providers
     ])

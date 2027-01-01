@@ -265,7 +265,14 @@ def prepare_model_messages(messages, model_id: str):
         content = item.get("content")
         if isinstance(content, (str, list)):
             safe_messages.append({"role": item["role"], "content": content})
-    return [build_system_message(model_id), *safe_messages]
+    system = build_system_message(model_id)
+    try:
+        from .ai_mind import mind_directive
+    except ImportError:
+        from ai_mind import mind_directive
+    latest_user = next((str(x.get("content", "")) for x in reversed(safe_messages) if x["role"] == "user"), "")
+    system["content"] += "\\n\\n" + mind_directive(latest_user, model_id)
+    return [system, *safe_messages]
 
 
 def model_mapping():

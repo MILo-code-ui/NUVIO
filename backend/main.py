@@ -305,7 +305,10 @@ async def request_model(messages, model_id: str, tier: str):
     council_enabled = os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true"
     is_vision = model_id in {profile["id"] for profile in MODEL_PROFILES if profile["vision"]}
     if council_enabled and not is_vision:
-        from ai_council import run_council
+        try:
+            from .ai_council import run_council
+        except ImportError:
+            from ai_council import run_council
         try:
             return await run_council(messages, model_id, tier)
         except RuntimeError as exc:

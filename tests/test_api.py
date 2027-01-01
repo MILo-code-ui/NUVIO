@@ -57,6 +57,36 @@ def test_guest_chat_route_is_registered_and_reports_missing_model(client: TestCl
     assert "not configured for the free tier" in response.json()["detail"]
 
 
+def test_guest_chat_rejects_unknown_model_profile(client: TestClient):
+    response = client.post(
+        "/api/guest/chat",
+        json={
+            "messages": [{"role": "user", "content": "Hello"}],
+            "model_id": "unlisted-model",
+        },
+    )
+    assert response.status_code == 400
+    assert "valid NUVIO model profile" in response.json()["detail"]
+
+
+def test_guest_chat_rejects_excessive_total_context(client: TestClient):
+    response = client.post(
+        "/api/guest/chat",
+        json={
+            "messages": [
+                {"role": "user", "content": "a" * 12000},
+                {"role": "assistant", "content": "b" * 12000},
+                {"role": "user", "content": "c" * 12000},
+                {"role": "assistant", "content": "d" * 12000},
+                {"role": "user", "content": "e" * 1},
+            ],
+            "model_id": "nuvio-core",
+        },
+    )
+    assert response.status_code == 413
+    assert "context is too large" in response.json()["detail"]
+
+
 def test_registration_rejects_case_insensitive_duplicate(client: TestClient):
     assert register(client, "NuvioTester").status_code == 200
     duplicate = client.post(

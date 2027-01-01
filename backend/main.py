@@ -514,7 +514,12 @@ def create_conversation(payload: ConversationInput, request: Request):
 async def guest_chat(payload: GuestChatInput):
     # Guest conversations are stateless on the server. The browser sends only
     # the recent user/assistant turns, allowing context without creating accounts.
+    allowed_models = {profile["id"] for profile in MODEL_PROFILES}
+    if payload.model_id not in allowed_models:
+        raise HTTPException(400, "Choose a valid NUVIO model profile.")
+
     messages = []
+    total_characters = 0
     for item in payload.messages[-24:]:
         if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
             continue
@@ -523,6 +528,9 @@ async def guest_chat(payload: GuestChatInput):
             continue
         if len(content) > 12000:
             raise HTTPException(400, "A message is too long.")
+        total_characters += len(content)
+        if total_characters > 48000:
+            raise HTTPException(413, "The guest conversation context is too large. Start a new chat.")
         messages.append({"role": item["role"], "content": content})
     if not messages or messages[-1]["role"] != "user":
         raise HTTPException(400, "Send a message to start the guest conversation.")

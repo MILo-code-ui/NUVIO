@@ -281,7 +281,12 @@ def resolve_model(model_id: str, tier: str):
     mapping = model_mapping()
     entry = mapping.get(model_id, {})
     config = entry.get(tier) if isinstance(entry, dict) else None
-    if not config and model_id == "nuvio-core" and tier == "free" and MODEL_URL:
+    # One configured GPT model can power every text-focused NUVIO mode.
+    # Each mode still receives its own NUVIO system instructions; provider
+    # model IDs and API credentials stay exclusively on the backend.
+    if not config and tier == "free" and MODEL_URL and model_id in {
+        profile["id"] for profile in MODEL_PROFILES if not profile["vision"]
+    }:
         config = {"model": MODEL_NAME, "base_url": MODEL_URL, "api_key": MODEL_KEY}
     if isinstance(config, str):
         config = {"model": config}

@@ -188,3 +188,19 @@ def test_billing_is_not_misrepresented_as_enabled(client: TestClient):
     response = client.get("/api/billing/plans")
     assert response.status_code == 200
     assert response.json()["checkout_enabled"] is False
+
+
+def test_one_configured_provider_powers_all_text_modes(monkeypatch):
+    monkeypatch.setattr(main, "MODEL_URL", "https://api.openai.com/v1")
+    monkeypatch.setattr(main, "MODEL_NAME", "configured-gpt-model")
+    monkeypatch.setattr(main, "MODEL_KEY", "server-only-key")
+    monkeypatch.setattr(main, "model_mapping", lambda: {})
+    text_modes = [profile["id"] for profile in main.MODEL_PROFILES if not profile["vision"]]
+    for model_id in text_modes:
+        assert main.resolve_model(model_id, "free") == {
+            "model": "configured-gpt-model",
+            "base_url": "https://api.openai.com/v1",
+            "api_key": "server-only-key",
+        }
+    assert main.resolve_model("nuvio-core", "premium") is None
+    assert main.resolve_model("nuvio-vision", "free") is None

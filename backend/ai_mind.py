@@ -7,10 +7,11 @@ CODE_TERMS = ("code", "coding", "program", "python", "javascript", "typescript",
 def classify_task(user_text: str) -> str:
     """Classify the latest request into a small, explicit task family."""
     text = str(user_text or "").lower()
-    if any(term in text for term in CODE_TERMS):
-        return "engineering"
+    # Explicit research intent wins when a research question mentions code or APIs.
     if any(term in text for term in ("research", "latest", "source", "citation", "compare")):
         return "research"
+    if any(term in text for term in CODE_TERMS):
+        return "engineering"
     if any(term in text for term in ("translate", "translation", "dịch")):
         return "translation"
     if any(term in text for term in ("math", "calculate", "equation", "prove", "solve")):

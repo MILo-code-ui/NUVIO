@@ -77,10 +77,18 @@ async function apiRequest(path, options = {}) {
   return data;
 }
 
+/** Connect the browser frontend to the Python FastAPI backend. */
+async function connectPython() {
+  if (!API_BASE) {
+    throw new Error("Python backend URL is not configured. Set the nuvio-api-url meta tag in index.html.");
+  }
+  return apiRequest("/health");
+}
+
 async function checkBackend() {
   setBackendStatus("Checking connection…", "checking");
   try {
-    const health = await apiRequest("/health");
+    const health = await connectPython();
     state.backendReady = true;
     if (health.model_ready) {
       setBackendStatus("AI service ready", "online");

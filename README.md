@@ -24,6 +24,21 @@ This repository contains a React web application and a FastAPI backend scaffold.
 
 NUVIO does not fabricate AI answers. Without a configured model endpoint, chat returns an explicit setup error.
 
+## Free backend deployment (Render)
+
+The FastAPI backend can be deployed from this repository with the root-level `render.yaml` Blueprint.
+
+1. Open [Render](https://dashboard.render.com/), choose **New > Blueprint**, and connect `MILo-code-ui/NUVIO` on the `main` branch.
+2. Review the Blueprint and choose the **Free** web-service plan in Singapore, then apply it.
+3. Render generates `SESSION_SECRET` and sets the HTTPS cookie/CORS settings from the Blueprint.
+4. When the service is ready, copy its `.onrender.com` origin (do not include a path) into the GitHub repository Actions variable `VITE_API_URL`.
+5. Run the **Deploy NUVIO to GitHub Pages** workflow again so the frontend is rebuilt with that backend URL.
+6. Check `https://YOUR-SERVICE.onrender.com/api/health`. A healthy API does not mean an AI model is configured: `model_ready` must be true before chat can answer.
+
+Render Free web services sleep after 15 minutes without traffic and may take about a minute to wake. Their local filesystem is ephemeral, so this app's SQLite account and conversation data is not durable there. Render's free Postgres also expires after 30 days. Use this only for private alpha testing; do not promise persistent accounts or invite users to rely on saved conversations until a durable database is configured. See [Render's free-tier limits](https://render.com/docs/free).
+
+The backend deliberately does not include an AI provider key. Add a compatible model endpoint and its credentials only in Render's server-side Environment settings; never put them in GitHub Pages variables or any `VITE_*` setting. Web search similarly requires a server-side Brave Search key. Until those services are configured, chat and search correctly report that they are unavailable rather than inventing results.
+
 ## Run the frontend in Codespaces
 
 ```bash

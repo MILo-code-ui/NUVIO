@@ -211,4 +211,8 @@ def test_one_configured_provider_powers_all_text_modes(monkeypatch):
             "api_key": "server-only-key",
         }
     assert main.resolve_model("nuvio-core", "premium") is None
-    assert main.resolve_model("nuvio-vision", "free") is None
+    assert main.resolve_model("nuvio-vision", "free") == {
+        "model": "configured-gpt-model",
+        "base_url": "https://api.openai.com/v1",
+        "api_key": "server-only-key",
+    }

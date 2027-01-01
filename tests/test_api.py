@@ -166,6 +166,14 @@ def test_model_catalog_exposes_main_and_bonus_profiles(client: TestClient):
     assert {"nuvio-vision", "nuvio-coder", "nuvio-creator", "nuvio-research", "nuvio-study", "nuvio-math", "nuvio-translate", "nuvio-reason"} <= ids
 
 
+def test_model_catalog_is_public_for_guest_chat(client: TestClient):
+    response = client.get("/api/models")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["plan"] == "free"
+    assert len(data["models"]) >= 10
+    assert all(model["available"] is False for model in data["models"])
+
 def test_image_endpoint_rejects_text_only_model(client: TestClient):
     register(client, "ImageTester")
     created = client.post("/api/conversations", json={"title": "Image test"})
@@ -195,7 +203,7 @@ def test_one_configured_provider_powers_all_text_modes(monkeypatch):
     monkeypatch.setattr(main, "MODEL_NAME", "configured-gpt-model")
     monkeypatch.setattr(main, "MODEL_KEY", "server-only-key")
     monkeypatch.setattr(main, "model_mapping", lambda: {})
-    text_modes = [profile["id"] for profile in main.MODEL_PROFILES if not profile["vision"]]
+    text_modes = [profile["id"] for profile in main.MODEL_PROFILES]
     for model_id in text_modes:
         assert main.resolve_model(model_id, "free") == {
             "model": "configured-gpt-model",

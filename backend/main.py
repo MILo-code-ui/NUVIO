@@ -292,8 +292,10 @@ def resolve_model(model_id: str, tier: str):
     # Each mode still receives its own NUVIO system instructions; provider
     # model IDs and API credentials stay exclusively on the backend.
     if not config and tier == "free" and MODEL_URL and model_id in {
-        profile["id"] for profile in MODEL_PROFILES if not profile["vision"]
+        profile["id"] for profile in MODEL_PROFILES
     }:
+        # The default provider powers text chat in every NUVIO mode.
+        # Image analysis still requires its own explicit vision mapping below.
         config = {"model": MODEL_NAME, "base_url": MODEL_URL, "api_key": MODEL_KEY}
     if isinstance(config, str):
         config = {"model": config}
@@ -310,7 +312,15 @@ def resolve_model(model_id: str, tier: str):
 async def request_model(messages, model_id: str, tier: str):
     # Opt-in: multi-provider calls can incur several separate API charges.
     council_enabled = os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true"
-    is_vision = model_id in {profile["id"] for profile in MODEL_PROFILES if profile["vision"]}
+    is_vision = any(
+        isinstance(item, dict)
+        and isinstance(item.get("content"), list)
+        and any(
+            isinstance(part, dict) and part.get("type") == "image_url"
+            for part in item["content"]
+        )
+        for item in messages
+    )
     if council_enabled and not is_vision:
         try:
             from .ai_council import run_council
@@ -361,9 +371,10 @@ async def request_model(messages, model_id: str, tier: str):
 
 
 @app.get("/api/models")
-def list_models(request: Request):
-    user = current_user(request)
-    tier = "premium" if user.get("plan") == "premium" else "free"
+def list_models():
+    # Model names and availability are public metadata; no login is needed
+    # just to populate the model selector for guest chat.
+    tier = "free"
     result = []
     for profile in MODEL_PROFILES:
         result.append({

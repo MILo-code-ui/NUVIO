@@ -9,7 +9,8 @@ const state = {
   guestMessages: [],
   busy: false,
   authMode: "login",
-  backendReady: false
+  backendReady: false,
+  modelReady: false
 };
 
 const elements = {};
@@ -32,6 +33,7 @@ async function initializeApp() {
   bindEvents();
   renderMessages();
   await checkBackend();
+  if (state.backendReady) await loadModelCatalog();
   await restoreSession();
   resizeComposer();
 }
@@ -104,6 +106,40 @@ async function checkBackend() {
   }
 }
 
+async function loadModelCatalog() {
+  const select = elements["model-select"];
+  try {
+    const data = await apiRequest("/models");
+    const available = (data.models || []).filter(model => model.available);
+    select.replaceChildren();
+    if (!available.length) {
+      const option = document.createElement("option");
+      option.value = "nuvio-core";
+      option.textContent = "No AI provider connected";
+      select.append(option);
+      select.disabled = true;
+      state.modelReady = false;
+      elements["send-button"].disabled = true;
+      showNotice("The backend is online, but no AI provider is configured. NUVIO cannot generate replies until a provider is connected securely on the backend.", "warning");
+      return;
+    }
+    available.forEach(model => {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = model.name;
+      select.append(option);
+    });
+    select.disabled = false;
+    state.modelReady = true;
+    elements["send-button"].disabled = false;
+    if (available.length > 1) select.value = available.some(model => model.id === "nuvio-core") ? "nuvio-core" : available[0].id;
+  } catch (error) {
+    state.modelReady = false;
+    select.disabled = true;
+    elements["send-button"].disabled = true;
+    showNotice("Could not load the model list: " + error.message, "error");
+  }
+}
 function setBackendStatus(label, status) {
   const dot = elements["backend-status"].querySelector(".status-dot");
   dot.className = `status-dot ${status === "online" ? "online" : status === "offline" ? "offline" : ""}`;
@@ -330,6 +366,10 @@ async function handleMessageSubmit(event) {
   event.preventDefault();
   const text = elements["message-input"].value.trim();
   if (!text || state.busy) return;
+  if (!state.modelReady) {
+    showNotice("NUVIO is connected, but an AI provider is not configured yet.", "warning");
+    return;
+  }
   elements["message-input"].value = "";
   resizeComposer();
   await sendMessage(text);
@@ -416,7 +456,7 @@ async function startNewChat() {
 
 function setBusy(isBusy) {
   state.busy = isBusy;
-  elements["send-button"].disabled = isBusy;
+  elements["send-button"].disabled = isBusy || !state.modelReady;
   elements["message-input"].disabled = isBusy;
   elements["typing-indicator"].classList.toggle("hidden", !isBusy);
 }

@@ -69,6 +69,7 @@ def test_council_selects_a_working_synthesis_lead(monkeypatch):
     monkeypatch.setenv("NUVIO_COUNCIL_PROVIDERS_JSON", json.dumps([
         {"name":"GPT","protocol":"openai","model":"gpt-test","base_url":"https://example.com/v1","api_key":"secret"},
         {"name":"Claude","protocol":"anthropic","model":"claude-test","base_url":"https://example.com/v1","api_key":"secret"},
+        {"name":"Gemini","protocol":"gemini","model":"gemini-test","base_url":"https://example.com/v1beta","api_key":"secret"},
     ]))
     synthesis_leads = []
 
@@ -76,7 +77,7 @@ def test_council_selects_a_working_synthesis_lead(monkeypatch):
         if prompt.startswith("Answer independently"):
             if provider["name"] == "GPT":
                 raise RuntimeError("simulated outage")
-            return "Independent Claude draft."
+            return f"Independent {provider['name']} draft."
         if prompt.startswith("Review every candidate"):
             return "Review complete."
         if prompt.startswith("User request:"):

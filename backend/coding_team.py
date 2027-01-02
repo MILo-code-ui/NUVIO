@@ -87,7 +87,7 @@ def reserve_user_run(user_id: str) -> bool:
     """Apply a conservative per-process hourly limit to paid model calls."""
     now = time.monotonic()
     previous = _last_run_by_user.get(user_id, 0.0)
-    if now - previous < 3600:
+    if previous and now - previous < 3600:
         return False
     _last_run_by_user[user_id] = now
     if len(_last_run_by_user) > 10_000:
@@ -233,6 +233,7 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
         except (TypeError, ValueError):
             review["score"] = 0
         review["issues"] = [str(x)[:500] for x in review.get("issues", [])[:12]] if isinstance(review.get("issues"), list) else []
+        review["approved"] = bool(review["approved"] and review["score"] >= 80 and not review["issues"])
         if review["approved"]:
             return {
                 "status": "review_approved",
@@ -255,7 +256,8 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
             "Do not add files, modify secrets/configuration, or claim tests were run."
         )
         revision = _extract_json(await _ask_claude(developer_system, revision_prompt))
-        candidate = _validate_candidate(revision.get("files"), original)
+        revised_files = _validate_candidate(revision.get("files"), original)
+        candidate = {**candidate, **revised_files}
         summary = str(revision.get("summary", summary))[:1200]
 
     return {

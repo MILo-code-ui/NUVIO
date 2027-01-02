@@ -86,8 +86,8 @@ def validate_repository_files(files: dict[str, str]) -> dict[str, str]:
 def reserve_user_run(user_id: str) -> bool:
     """Apply a conservative per-process hourly limit to paid model calls."""
     now = time.monotonic()
-    previous = _last_run_by_user.get(user_id, 0.0)
-    if previous and now - previous < 3600:
+    previous = _last_run_by_user.get(user_id)
+    if previous is not None and now - previous < 3600:
         return False
     _last_run_by_user[user_id] = now
     if len(_last_run_by_user) > 10_000:

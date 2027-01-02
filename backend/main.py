@@ -216,6 +216,10 @@ class PracticeAnswerInput(BaseModel):
     task_id: str = Field(min_length=1, max_length=40)
     answer: str = Field(min_length=1, max_length=500)
 
+class CodingTeamInput(BaseModel):
+    task: str = Field(min_length=10, max_length=4000)
+    files: dict[str, str]
+
 
 
 MODEL_PROFILES = [
@@ -694,6 +698,45 @@ async def web_search(payload: SearchInput, request: Request):
         return {"results": results}
     except httpx.HTTPError as exc:
         raise HTTPException(502, f"Search provider error: {type(exc).__name__}")
+
+
+@app.get("/api/coding-team/status")
+def coding_team_status_route(request: Request):
+    current_user(request)
+    try:
+        from .coding_team import coding_team_status
+    except ImportError:
+        from coding_team import coding_team_status
+    return coding_team_status()
+
+
+@app.post("/api/coding-team/run")
+async def coding_team_run(payload: CodingTeamInput, request: Request):
+    user = current_user(request)
+    try:
+        from .coding_team import (
+            coding_team_status, reserve_user_run, run_coding_team,
+            validate_repository_files,
+        )
+        files = validate_repository_files(payload.files)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    status = coding_team_status()
+    if not status["ready"]:
+        raise HTTPException(
+            503,
+            "The coding team is not enabled or its Claude/GPT API settings are incomplete.",
+        )
+    if not reserve_user_run(user["id"]):
+        raise HTTPException(429, "The coding team has a per-account cooldown. Try again later.")
+    try:
+        return await run_coding_team(payload.task, files)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, f"A coding-team provider request failed: {type(exc).__name__}")
 
 
 @app.get("/api/github/repository")

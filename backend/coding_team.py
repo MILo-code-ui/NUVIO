@@ -66,6 +66,16 @@ def validate_repository_files(files: dict[str, str]) -> dict[str, str]:
             raise ValueError(f"File path is not allowed: {path or '(empty)'}.")
         if len(content) > MAX_FILE_CHARS:
             raise ValueError(f"{path} exceeds the {MAX_FILE_CHARS}-character limit.")
+        secret_patterns = (
+            r"sk-ant-[A-Za-z0-9_-]{20,}",
+            r"sk-[A-Za-z0-9_-]{24,}",
+            r"AIza[0-9A-Za-z_-]{30,}",
+            r"gh[pousr]_[A-Za-z0-9]{20,}",
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+            r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret)\\s*[:=]\\s*['\"][^'\"]{16,}['\"]",
+        )
+        if any(re.search(pattern, content) for pattern in secret_patterns):
+            raise ValueError(f"{path} appears to contain a credential. Remove it before sharing source with AI providers.")
         total += len(content)
         clean[path] = content
     if total > MAX_TOTAL_CHARS:
@@ -218,7 +228,10 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
         if not isinstance(review.get("approved"), bool):
             review["approved"] = False
             review["feedback"] = "Review did not contain a valid approved boolean. Return the required schema."
-        review["score"] = max(0, min(100, int(review.get("score", 0) or 0)))
+        try:
+            review["score"] = max(0, min(100, int(review.get("score", 0) or 0)))
+        except (TypeError, ValueError):
+            review["score"] = 0
         review["issues"] = [str(x)[:500] for x in review.get("issues", [])[:12]] if isinstance(review.get("issues"), list) else []
         if review["approved"]:
             return {

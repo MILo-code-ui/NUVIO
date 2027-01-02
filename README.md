@@ -67,7 +67,7 @@ node --check app.js
 The backend includes an optional, bounded code-generation and independent-review endpoint:
 
 - `GET /api/coding-team/status` reports whether the feature and both providers are configured.
-- `POST /api/coding-team/run` accepts a task and up to six existing source files. Claude proposes complete file contents; GPT independently reviews them; Claude can revise up to three rounds.
+- `POST /api/coding-team/run` accepts a task and up to six existing source files. Claude proposes complete file contents; GPT independently reviews them; Claude can revise up to two rounds, with three GPT review passes maximum.
 - The endpoint requires a signed-in account and is disabled unless `NUVIO_CODING_TEAM_ENABLED=true`.
 - Configure `NUVIO_CODING_CLAUDE_API_KEY`, `NUVIO_CODING_CLAUDE_MODEL`, `NUVIO_CODING_GPT_API_KEY`, and `NUVIO_CODING_GPT_MODEL` only in private backend environment settings.
 - Inputs are size-limited, common credential patterns are rejected, and each account has a per-process one-hour cooldown.

@@ -48,7 +48,6 @@ def _extract_text(data: dict[str, Any], protocol: str) -> str:
 async def _ask(provider: dict[str, Any], system: str, prompt: str) -> str:
     protocol = provider["protocol"]
     headers = {"Content-Type": "application/json"}
-    params = None
     if protocol == "openai":
         if provider["api_key"]:
             headers["Authorization"] = f"Bearer {provider['api_key']}"
@@ -63,12 +62,12 @@ async def _ask(provider: dict[str, Any], system: str, prompt: str) -> str:
                 "messages": [{"role": "user", "content": prompt}]}
     else:
         url = f"{provider['base_url']}/models/{provider['model']}:generateContent"
-        params = {"key": provider["api_key"]} if provider["api_key"] else None
+        headers["x-goog-api-key"] = provider["api_key"]
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2500}}
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        response = await client.post(url, headers=headers, params=params, json=body)
+        response = await client.post(url, headers=headers, json=body)
         response.raise_for_status()
         answer = _extract_text(response.json(), protocol)
         if not answer:
@@ -83,7 +82,8 @@ async def _safe_ask(provider: dict[str, Any], system: str, prompt: str) -> dict[
         return {"provider": provider["name"], "answer": f"Unavailable ({type(exc).__name__}).", "status": "error"}
 
 
-async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -> str:
+async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str,
+                      policy: str = "") -> str:
     """Independent answers -> peer review -> synthesis -> final audit; exactly two review passes."""
     providers = load_providers()
     if len(providers) < 2:
@@ -129,10 +129,13 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
     lead = next(p for p in providers if p["name"] == lead_name)
     synthesis = await _safe_ask(
         lead, "You are NUVIO's synthesis editor. Resolve disagreements using evidence and requirements, "
-        "not popularity. Produce one complete answer; do not claim verification that did not happen.",
+        "not popularity. Produce one complete answer; do not claim verification that did not happen.\\n" + policy,
         f"User request: {question}\nCouncil evidence:\n{evidence}\nWrite the best final answer.")
     if synthesis["status"] != "ok":
         raise RuntimeError("The council could not synthesize its reviewed answers.")
+    names = ", ".join(x["provider"] for x in good_drafts)
+    footer = (f"\\n\\n---\\nCouncil: {len(good_drafts)} of {len(providers)} models answered ({names}). "
+              f"Combined by {lead_name}.")
     audits = await asyncio.gather(*[
         _safe_ask(p, system, f"Audit this answer for material errors, omissions and unsupported certainty. "
                     f"Return actionable corrections only, or 'No material issue'.\nRequest: {question}"
@@ -142,8 +145,8 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
     valid_audits = [x for x in audits if x["status"] == "ok"]
     if valid_audits:
         final = await _safe_ask(
-            lead, "Apply only valid material corrections. Do not add speculation. Return the final answer only.",
+            lead, "Apply only valid material corrections. Do not add speculation. Return the final answer only.\\n" + policy,
             f"Draft:\n{synthesis['answer']}\nAudit feedback:\n{json.dumps(valid_audits, ensure_ascii=False)[:18000]}")
         if final["status"] == "ok":
-            return final["answer"]
-    return synthesis["answer"]
+            return final["answer"] + footer
+    return synthesis["answer"] + footer

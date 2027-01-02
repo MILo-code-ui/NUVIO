@@ -72,7 +72,7 @@ def validate_repository_files(files: dict[str, str]) -> dict[str, str]:
             r"AIza[0-9A-Za-z_-]{30,}",
             r"gh[pousr]_[A-Za-z0-9]{20,}",
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-            r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret)\\s*[:=]\\s*['\"][^'\"]{16,}['\"]",
+            r"(?i)(api[_-]?key|access[_-]?token|client[_-]?secret)\s*[:=]\s*['\"][^'\"]{16,}['\"]",
         )
         if any(re.search(pattern, content) for pattern in secret_patterns):
             raise ValueError(f"{path} appears to contain a credential. Remove it before sharing source with AI providers.")

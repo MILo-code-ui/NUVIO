@@ -204,6 +204,13 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
     draft = _extract_json(await _ask_claude(developer_system, task_prompt))
     candidate = _validate_candidate(draft.get("files"), original)
     summary = str(draft.get("summary", "Code changes proposed by Claude."))[:1200]
+    # A concise, user-visible activity log. It records outcomes, not private reasoning.
+    dialogue: list[dict[str, Any]] = [{
+        "round": 0,
+        "speaker": "Claude",
+        "action": "initial_implementation",
+        "message": summary,
+    }]
 
     reviewer_system = (
         "You are GPT, an independent senior code reviewer. Inspect the task, original files, and "
@@ -235,12 +242,22 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
             review["score"] = 0
         review["issues"] = [str(x)[:500] for x in review.get("issues", [])[:12]] if isinstance(review.get("issues"), list) else []
         review["approved"] = bool(review["approved"] and review["score"] >= 80 and not review["issues"])
+        dialogue.append({
+            "round": round_number,
+            "speaker": "GPT",
+            "action": "independent_review",
+            "approved": review["approved"],
+            "score": review["score"],
+            "issues": review["issues"],
+            "message": str(review.get("feedback", ""))[:1200],
+        })
         if review["approved"]:
             return {
                 "status": "review_approved",
                 "summary": summary,
                 "files": candidate,
                 "review": review,
+                "dialogue": dialogue,
                 "review_rounds": round_number,
                 "tests": "not_run",
                 "publication": "not_published",
@@ -260,12 +277,19 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
         revised_files = _validate_candidate(revision.get("files"), original)
         candidate = {**candidate, **revised_files}
         summary = str(revision.get("summary", summary))[:1200]
+        dialogue.append({
+            "round": round_number,
+            "speaker": "Claude",
+            "action": "revision",
+            "message": summary,
+        })
 
     return {
         "status": "needs_review",
         "summary": summary,
         "files": candidate,
         "review": review,
+        "dialogue": dialogue,
         "review_rounds": MAX_REVIEW_ROUNDS,
         "tests": "not_run",
         "publication": "not_published",

@@ -140,7 +140,23 @@ def initialize_database():
         )""")
 
 
+
 initialize_database()
+
+# Persistent practice scores and attempts, scoped to authenticated accounts.
+with db() as conn:
+    conn.execute("""CREATE TABLE IF NOT EXISTS practice_stats (
+        user_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0,
+        correct INTEGER NOT NULL DEFAULT 0, incorrect INTEGER NOT NULL DEFAULT 0,
+        streak INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS practice_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
+        task_id TEXT NOT NULL, answer TEXT NOT NULL, correct INTEGER NOT NULL,
+        xp_delta INTEGER NOT NULL, created_at INTEGER NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id)
+    )""")
 
 
 def require_session_secret():
@@ -195,6 +211,10 @@ class ImageInput(BaseModel):
 
 class SearchInput(BaseModel):
     query: str = Field(min_length=2, max_length=300)
+
+class PracticeAnswerInput(BaseModel):
+    task_id: str = Field(min_length=1, max_length=40)
+    answer: str = Field(min_length=1, max_length=500)
 
 
 
@@ -780,6 +800,99 @@ def delete_conversation(conversation_id: str, request: Request):
     if result.rowcount == 0:
         raise HTTPException(404, "Conversation not found.")
     return {"ok": True}
+
+
+# Small, verifiable practice set. Answers remain server-side.
+PRACTICE_TASKS = [
+    {"id":"math-001","topic":"Mathematics","question":"What is 18 × 7?","options":["116","126","136","146"],"answer":"126","explanation":"18 × 7 = 126."},
+    {"id":"math-002","topic":"Mathematics","question":"Solve: 3x + 5 = 20. What is x?","options":["3","5","7","8"],"answer":"5","explanation":"Subtract 5, then divide 15 by 3."},
+    {"id":"science-001","topic":"Science","question":"Which gas do plants absorb during photosynthesis?","options":["Oxygen","Nitrogen","Carbon dioxide","Hydrogen"],"answer":"Carbon dioxide","explanation":"Plants use carbon dioxide and water to make sugars during photosynthesis."},
+    {"id":"computing-001","topic":"Computing","question":"Which data structure follows FIFO order?","options":["Stack","Queue","Tree","Graph"],"answer":"Queue","explanation":"A queue removes items in first-in, first-out order."},
+    {"id":"logic-001","topic":"Reasoning","question":"Every glim is a tor. All tors are blue. Must every glim be blue?","options":["Yes","No","Not enough information"],"answer":"Yes","explanation":"A glim is a tor, and every tor is blue, so every glim is blue."}
+]
+PRACTICE_TASK_BY_ID = {task["id"]: task for task in PRACTICE_TASKS}
+
+
+@app.get("/api/practice/next")
+def practice_next(request: Request):
+    user = current_user(request)
+    with db() as conn:
+        row = conn.execute(
+            "SELECT task_id FROM practice_attempts WHERE user_id=? ORDER BY id DESC LIMIT 1",
+            (user["id"],)
+        ).fetchone()
+        stats = conn.execute(
+            "SELECT xp,correct,incorrect,streak FROM practice_stats WHERE user_id=?",
+            (user["id"],)
+        ).fetchone()
+    previous = row["task_id"] if row else None
+    choices = [task for task in PRACTICE_TASKS if task["id"] != previous] or PRACTICE_TASKS
+    task = secrets.choice(choices)
+    return {
+        "task": {key: task[key] for key in ("id","topic","question","options")},
+        "progress": dict(stats) if stats else {"xp":0,"correct":0,"incorrect":0,"streak":0}
+    }
+
+
+@app.post("/api/practice/answer")
+def practice_answer(payload: PracticeAnswerInput, request: Request):
+    user = current_user(request)
+    task = PRACTICE_TASK_BY_ID.get(payload.task_id)
+    if not task:
+        raise HTTPException(404, "Practice question not found.")
+    submitted = payload.answer.strip()
+    if submitted not in task["options"]:
+        raise HTTPException(400, "Choose one of the provided answers.")
+    now = int(time.time() * 1000)
+    with db() as conn:
+        previous_wrong = conn.execute(
+            "SELECT 1 FROM practice_attempts WHERE user_id=? AND task_id=? AND correct=0 LIMIT 1",
+            (user["id"], task["id"])
+        ).fetchone()
+        is_correct = submitted.casefold() == task["answer"].casefold()
+        xp_delta = (20 if not previous_wrong else 10) if is_correct else (-15 if previous_wrong else -10)
+        conn.execute(
+            "INSERT INTO practice_attempts(user_id,task_id,answer,correct,xp_delta,created_at) VALUES(?,?,?,?,?,?)",
+            (user["id"], task["id"], submitted, int(is_correct), xp_delta, now)
+        )
+        conn.execute("""INSERT INTO practice_stats(user_id,xp,correct,incorrect,streak,updated_at)
+            VALUES(?,?,?,?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET
+              xp=MAX(0,practice_stats.xp+excluded.xp),
+              correct=practice_stats.correct+excluded.correct,
+              incorrect=practice_stats.incorrect+excluded.incorrect,
+              streak=CASE WHEN excluded.correct=1 THEN practice_stats.streak+1 ELSE 0 END,
+              updated_at=excluded.updated_at""",
+            (user["id"], max(0,xp_delta), int(is_correct), int(not is_correct),
+             1 if is_correct else 0, now)
+        )
+        stats = conn.execute(
+            "SELECT xp,correct,incorrect,streak FROM practice_stats WHERE user_id=?",
+            (user["id"],)
+        ).fetchone()
+    return {
+        "correct": is_correct, "xp_delta": xp_delta,
+        "correct_answer": task["answer"], "explanation": task["explanation"],
+        "progress": dict(stats)
+    }
+
+
+@app.get("/api/practice/history")
+def practice_history(request: Request):
+    user = current_user(request)
+    with db() as conn:
+        stats = conn.execute(
+            "SELECT xp,correct,incorrect,streak,updated_at FROM practice_stats WHERE user_id=?",
+            (user["id"],)
+        ).fetchone()
+        rows = conn.execute(
+            "SELECT task_id,answer,correct,xp_delta,created_at FROM practice_attempts WHERE user_id=? ORDER BY id DESC LIMIT 30",
+            (user["id"],)
+        ).fetchall()
+    return {
+        "progress": dict(stats) if stats else {"xp":0,"correct":0,"incorrect":0,"streak":0},
+        "history": [dict(row) for row in rows]
+    }
 
 
 @app.get("/")

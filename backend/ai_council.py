@@ -25,10 +25,10 @@ def load_providers() -> list[dict[str, Any]]:
         model = str(item.get("model", "")).strip()
         base_url = str(item.get("base_url", "")).rstrip("/")
         api_key = str(item.get("api_key", "")).strip()
-        if (not name or name in seen or protocol not in {"openai", "anthropic", "gemini"}
-                or not model or not base_url or (protocol != "gemini" and not api_key)):
+        if (not name or name.casefold() in seen or protocol not in {"openai", "anthropic", "gemini"}
+                or not model or not base_url or not api_key):
             continue
-        seen.add(name)
+        seen.add(name.casefold())
         providers.append({"name": name, "protocol": protocol, "model": model,
                           "base_url": base_url, "api_key": api_key})
     return providers
@@ -104,8 +104,11 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
         _safe_ask(p, system, f"Answer independently.\nConversation:\n{context}") for p in providers
     ])
     good_drafts = [x for x in drafts if x["status"] == "ok"]
-    if not good_drafts:
-        raise RuntimeError("All configured council providers failed.")
+    if len(good_drafts) < 2:
+        raise RuntimeError(
+            "Fewer than two council providers returned a valid answer. "
+            "NUVIO will not present a single-provider reply as a council result."
+        )
     candidates = json.dumps(
         [{"candidate": f"Candidate {i+1}", "answer": x["answer"]} for i, x in enumerate(good_drafts)],
         ensure_ascii=False)[:30000]
@@ -115,15 +118,21 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -
                     f"Do not favor your own output.\nRequest: {question}\nCandidates:\n{candidates}")
         for p in providers
     ])
-    evidence = json.dumps({"drafts": good_drafts, "peer_reviews": [x for x in reviews if x["status"] == "ok"]},
+    good_reviews = [x for x in reviews if x["status"] == "ok"]
+    if not good_reviews:
+        raise RuntimeError("Council drafts succeeded, but every peer-review request failed.")
+    evidence = json.dumps({"drafts": good_drafts, "peer_reviews": good_reviews},
                           ensure_ascii=False)[:42000]
-    lead = providers[0]
+    # Use a provider that actually completed an independent draft. The first
+    # configured provider may be unavailable even when the rest of the council works.
+    lead_name = good_drafts[0]["provider"]
+    lead = next(p for p in providers if p["name"] == lead_name)
     synthesis = await _safe_ask(
         lead, "You are NUVIO's synthesis editor. Resolve disagreements using evidence and requirements, "
         "not popularity. Produce one complete answer; do not claim verification that did not happen.",
         f"User request: {question}\nCouncil evidence:\n{evidence}\nWrite the best final answer.")
     if synthesis["status"] != "ok":
-        return good_drafts[0]["answer"]
+        raise RuntimeError("The council could not synthesize its reviewed answers.")
     audits = await asyncio.gather(*[
         _safe_ask(p, system, f"Audit this answer for material errors, omissions and unsupported certainty. "
                     f"Return actionable corrections only, or 'No material issue'.\nRequest: {question}"

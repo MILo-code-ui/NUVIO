@@ -38,3 +38,9 @@ def test_run_cooldown(monkeypatch):
     clock['now'] += 3601
     assert coding_team.reserve_user_run('user-1') is True
     coding_team._last_run_by_user.clear()
+
+def test_rejects_secret_like_source_content():
+    with pytest.raises(ValueError, match="credential"):
+        coding_team.validate_repository_files({
+            "backend/settings.py": 'API_KEY = "sk-ant-abcdefghijklmnopqrstuvwxyz123456"'
+        })

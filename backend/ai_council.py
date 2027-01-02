@@ -86,8 +86,11 @@ async def _safe_ask(provider: dict[str, Any], system: str, prompt: str) -> dict[
 async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str) -> str:
     """Independent answers -> peer review -> synthesis -> final audit; exactly two review passes."""
     providers = load_providers()
-    if not providers:
-        raise RuntimeError("Multi-model council is enabled but no valid providers are configured.")
+    if len(providers) < 2:
+        raise RuntimeError(
+            "NUVIO's multi-AI council requires at least two valid provider configurations. "
+            "Configure two or more providers in NUVIO_COUNCIL_PROVIDERS_JSON."
+        )
     question = next((str(x.get("content", "")) for x in reversed(messages) if x.get("role") == "user"), "")
     context = json.dumps(messages[-12:], ensure_ascii=False)[:24000]
     try:

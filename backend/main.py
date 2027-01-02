@@ -855,6 +855,10 @@ def practice_answer(payload: PracticeAnswerInput, request: Request):
             "INSERT INTO practice_attempts(user_id,task_id,answer,correct,xp_delta,created_at) VALUES(?,?,?,?,?,?)",
             (user["id"], task["id"], submitted, int(is_correct), xp_delta, now)
         )
+        conn.execute(
+            "INSERT OR IGNORE INTO practice_stats(user_id,xp,correct,incorrect,streak,updated_at) VALUES(?,0,0,0,0,?)",
+            (user["id"], now)
+        )
         conn.execute("""INSERT INTO practice_stats(user_id,xp,correct,incorrect,streak,updated_at)
             VALUES(?,?,?,?,?,?)
             ON CONFLICT(user_id) DO UPDATE SET
@@ -863,7 +867,7 @@ def practice_answer(payload: PracticeAnswerInput, request: Request):
               incorrect=practice_stats.incorrect+excluded.incorrect,
               streak=CASE WHEN excluded.correct=1 THEN practice_stats.streak+1 ELSE 0 END,
               updated_at=excluded.updated_at""",
-            (user["id"], max(0,xp_delta), int(is_correct), int(not is_correct),
+            (user["id"], xp_delta, int(is_correct), int(not is_correct),
              1 if is_correct else 0, now)
         )
         stats = conn.execute(

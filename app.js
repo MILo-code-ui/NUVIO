@@ -23,7 +23,9 @@ function cacheElements() {
     "messages", "typing-indicator", "message-end", "composer-form", "message-input",
     "send-button", "notice", "guest-note", "guest-signin", "auth-dialog", "auth-form",
     "close-auth", "auth-title", "auth-description", "username", "password", "auth-error",
-    "auth-submit", "auth-switch", "auth-switch-copy"
+    "auth-submit", "auth-switch", "auth-switch-copy", "practice-open", "practice-dialog",
+    "practice-form", "practice-close", "practice-progress", "practice-topic",
+    "practice-question", "practice-options", "practice-feedback", "practice-submit", "practice-next"
   ];
   ids.forEach(id => { elements[id] = document.getElementById(id); });
 }
@@ -50,6 +52,10 @@ function bindEvents() {
   elements["auth-form"].addEventListener("submit", handleAuthSubmit);
   elements["auth-switch"].addEventListener("click", toggleAuthMode);
   elements["conversation-list"].addEventListener("click", handleConversationClick);
+  elements["practice-open"].addEventListener("click", openPractice);
+  elements["practice-close"].addEventListener("click", () => elements["practice-dialog"].close());
+  elements["practice-next"].addEventListener("click", loadPracticeQuestion);
+  elements["practice-form"].addEventListener("submit", submitPracticeAnswer);
   document.querySelectorAll("[data-prompt]").forEach(button => {
     button.addEventListener("click", () => {
       elements["message-input"].value = button.dataset.prompt;
@@ -554,6 +560,74 @@ async function signOut() {
 function handleAccountButton() {
   if (state.user) signOut();
   else openAuthDialog();
+}
+
+let activePracticeTask = null;
+let practiceAnswered = false;
+
+async function openPractice() {
+  if (!state.user) {
+    showNotice("Sign in to save practice progress and XP.", "warning");
+    openAuthDialog();
+    return;
+  }
+  elements["practice-dialog"].showModal();
+  await loadPracticeQuestion();
+}
+
+async function loadPracticeQuestion() {
+  if (!state.user) return;
+  elements["practice-feedback"].textContent = "";
+  elements["practice-options"].replaceChildren();
+  elements["practice-submit"].disabled = false;
+  practiceAnswered = false;
+  try {
+    const data = await apiRequest("/practice/next");
+    activePracticeTask = data.task;
+    elements["practice-topic"].textContent = data.task.topic;
+    elements["practice-question"].textContent = data.task.question;
+    elements["practice-progress"].textContent =
+      `XP ${data.progress.xp} · Correct ${data.progress.correct} · Incorrect ${data.progress.incorrect} · Streak ${data.progress.streak}`;
+    data.task.options.forEach((option, index) => {
+      const label = document.createElement("label");
+      label.className = "field-label";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "practice-answer";
+      radio.value = option;
+      radio.required = true;
+      label.append(radio, document.createTextNode(" " + option));
+      elements["practice-options"].append(label);
+    });
+  } catch (error) {
+    elements["practice-feedback"].textContent = error.message;
+  }
+}
+
+async function submitPracticeAnswer(event) {
+  event.preventDefault();
+  if (!activePracticeTask || practiceAnswered) return;
+  const selected = elements["practice-options"].querySelector('input[name="practice-answer"]:checked');
+  if (!selected) {
+    elements["practice-feedback"].textContent = "Choose an answer first.";
+    return;
+  }
+  elements["practice-submit"].disabled = true;
+  try {
+    const result = await apiRequest("/practice/answer", {
+      method: "POST",
+      body: JSON.stringify({ task_id: activePracticeTask.id, answer: selected.value })
+    });
+    practiceAnswered = true;
+    elements["practice-feedback"].textContent =
+      `${result.correct ? "Correct" : "Not quite"} · ${result.xp_delta > 0 ? "+" : ""}${result.xp_delta} XP. ${result.explanation} Correct answer: ${result.correct_answer}.`;
+    elements["practice-progress"].textContent =
+      `XP ${result.progress.xp} · Correct ${result.progress.correct} · Incorrect ${result.progress.incorrect} · Streak ${result.progress.streak}`;
+    elements["practice-options"].querySelectorAll("input").forEach(input => { input.disabled = true; });
+  } catch (error) {
+    elements["practice-feedback"].textContent = error.message;
+    elements["practice-submit"].disabled = false;
+  }
 }
 
 function toggleSidebar() {

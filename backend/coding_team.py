@@ -270,3 +270,53 @@ async def run_coding_team(task: str, files: dict[str, str]) -> dict[str, Any]:
         "publication": "not_published",
         "next_step": "Review GPT's remaining findings; nothing has been written to GitHub.",
     }
+
+
+async def fetch_github_source_files(paths: list[str]) -> dict[str, str]:
+    """Fetch a small allow-listed set of files from the configured GitHub repository."""
+    token = os.getenv("NUVIO_CODING_GITHUB_TOKEN", "")
+    repository = os.getenv("NUVIO_CODING_GITHUB_REPOSITORY", "MILo-code-ui/NUVIO")
+    ref = os.getenv("NUVIO_CODING_GITHUB_REF", "main")
+    if not token:
+        raise RuntimeError("GitHub read-only access is not configured.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+        raise RuntimeError("NUVIO_CODING_GITHUB_REPOSITORY must be owner/repository.")
+    if not re.fullmatch(r"[A-Za-z0-9_.\\-/]+", ref) or ".." in ref:
+        raise RuntimeError("The configured GitHub ref is invalid.")
+    if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_FILES:
+        raise ValueError(f"Choose between 1 and {MAX_FILES} source paths.")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    files: dict[str, str] = {}
+    async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False) as client:
+        for path in paths:
+            # Validate the path before interpolating it into the GitHub API URL.
+            checked = validate_repository_files({path: "placeholder"})
+            safe_path = next(iter(checked))
+            url = f"https://api.github.com/repos/{repository}/contents/{safe_path}"
+            response = await client.get(url, headers=headers, params={"ref": ref})
+            response.raise_for_status()
+            data = response.json()
+            if data.get("type") != "file" or data.get("encoding") != "base64":
+                raise ValueError(f"{safe_path} is not a normal text file.")
+            import base64
+            try:
+                source = base64.b64decode(data["content"], validate=True).decode("utf-8")
+            except (KeyError, ValueError, UnicodeDecodeError) as exc:
+                raise ValueError(f"Could not decode {safe_path} as UTF-8 text.") from exc
+            files[safe_path] = source
+    return validate_repository_files(files)
+
+
+async def run_repository_coding_task(task: str, paths: list[str]) -> dict[str, Any]:
+    """Fetch selected repository files, then run Claude drafting and GPT review."""
+    source_files = await fetch_github_source_files(paths)
+    result = await run_coding_team(task, source_files)
+    result["repository"] = os.getenv("NUVIO_CODING_GITHUB_REPOSITORY", "MILo-code-ui/NUVIO")
+    result["source_ref"] = os.getenv("NUVIO_CODING_GITHUB_REF", "main")
+    result["source_paths"] = sorted(source_files)
+    result["github_write_access"] = False
+    return result

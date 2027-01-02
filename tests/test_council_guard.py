@@ -50,3 +50,18 @@ def test_zero_limit_disables_council(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as error:
         council_guard.guard_council(False, tmp_path / "usage.sqlite3")
     assert error.value.status_code == 429
+
+
+def test_guest_endpoint_blocks_council_even_when_providers_are_not_ready(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from backend import main
+
+    monkeypatch.setenv("NUVIO_COUNCIL_ENABLED", "true")
+    monkeypatch.delenv("NUVIO_GUEST_COUNCIL", raising=False)
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "nuvio.sqlite3")
+    client = TestClient(main.app)
+    response = client.post(
+        "/api/guest/chat",
+        json={"messages": [{"role": "user", "content": "hello"}], "model_id": "nuvio-core"},
+    )
+    assert response.status_code == 403

@@ -307,7 +307,8 @@ async def fetch_github_source_files(paths: list[str]) -> dict[str, str]:
                 raise ValueError(f"{safe_path} exceeds the {MAX_FILE_CHARS}-character source-size limit.")
             import base64
             try:
-                source = base64.b64decode(data["content"], validate=True).decode("utf-8")
+                encoded_content = re.sub(r"\s+", "", data["content"])
+                source = base64.b64decode(encoded_content, validate=True).decode("utf-8")
             except (KeyError, ValueError, UnicodeDecodeError) as exc:
                 raise ValueError(f"Could not decode {safe_path} as UTF-8 text.") from exc
             files[safe_path] = source

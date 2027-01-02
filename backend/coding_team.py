@@ -12,6 +12,7 @@ import re
 import time
 from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -281,7 +282,7 @@ async def fetch_github_source_files(paths: list[str]) -> dict[str, str]:
         raise RuntimeError("GitHub read-only access is not configured.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise RuntimeError("NUVIO_CODING_GITHUB_REPOSITORY must be owner/repository.")
-    if not re.fullmatch(r"[A-Za-z0-9_.\\-/]+", ref) or ".." in ref:
+    if not re.fullmatch(r"[A-Za-z0-9_./-]+", ref) or ".." in ref:
         raise RuntimeError("The configured GitHub ref is invalid.")
     if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_FILES:
         raise ValueError(f"Choose between 1 and {MAX_FILES} source paths.")
@@ -296,12 +297,14 @@ async def fetch_github_source_files(paths: list[str]) -> dict[str, str]:
             # Validate the path before interpolating it into the GitHub API URL.
             checked = validate_repository_files({path: "placeholder"})
             safe_path = next(iter(checked))
-            url = f"https://api.github.com/repos/{repository}/contents/{safe_path}"
+            url = f"https://api.github.com/repos/{repository}/contents/{quote(safe_path, safe='/')}"
             response = await client.get(url, headers=headers, params={"ref": ref})
             response.raise_for_status()
             data = response.json()
             if data.get("type") != "file" or data.get("encoding") != "base64":
                 raise ValueError(f"{safe_path} is not a normal text file.")
+            if int(data.get("size", 0)) > MAX_FILE_CHARS:
+                raise ValueError(f"{safe_path} exceeds the {MAX_FILE_CHARS}-character source-size limit.")
             import base64
             try:
                 source = base64.b64decode(data["content"], validate=True).decode("utf-8")

@@ -44,3 +44,14 @@ def test_rejects_secret_like_source_content():
         coding_team.validate_repository_files({
             "backend/settings.py": 'API_KEY = "sk-ant-abcdefghijklmnopqrstuvwxyz123456"'
         })
+
+def test_github_fetch_requires_token(monkeypatch):
+    import asyncio
+    monkeypatch.delenv("NUVIO_CODING_GITHUB_TOKEN", raising=False)
+    with pytest.raises(RuntimeError, match="GitHub read-only access"):
+        asyncio.run(coding_team.fetch_github_source_files(["backend/main.py"]))
+
+
+def test_github_repository_path_rejects_traversal():
+    with pytest.raises(ValueError):
+        coding_team.validate_repository_files({"../backend/main.py": "source"})

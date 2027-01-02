@@ -309,6 +309,32 @@ def resolve_model(model_id: str, tier: str):
     return {"model": str(model_name), "base_url": base_url, "api_key": str(api_key or "")}
 
 
+def council_status():
+    """Return the configured multi-model council state without exposing credentials."""
+    enabled = os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true"
+    if not enabled:
+        return {"enabled": False, "provider_count": 0, "ready": False}
+    try:
+        try:
+            from .ai_council import load_providers
+        except ImportError:
+            from ai_council import load_providers
+        count = len(load_providers())
+    except Exception:
+        count = 0
+    # NUVIO is a multi-AI product: require at least two working provider
+    # configurations before advertising council-backed chat as ready.
+    return {"enabled": True, "provider_count": count, "ready": count >= 2}
+
+
+def text_model_ready(model_id: str, tier: str) -> bool:
+    """Do not silently downgrade to a single model when council mode is enabled."""
+    status = council_status()
+    if status["enabled"]:
+        return status["ready"]
+    return bool(resolve_model(model_id, tier))
+
+
 async def request_model(messages, model_id: str, tier: str):
     # Opt-in: multi-provider calls can incur several separate API charges.
     council_enabled = os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true"
@@ -379,8 +405,8 @@ def list_models():
     for profile in MODEL_PROFILES:
         result.append({
             **profile,
-            "available": bool(resolve_model(profile["id"], "free")),
-            "premium_available": bool(resolve_model(profile["id"], "premium")),
+            "available": text_model_ready(profile["id"], "free"),
+            "premium_available": text_model_ready(profile["id"], "premium"),
             "active_tier": tier,
         })
     return {"models": result, "plan": tier}
@@ -457,15 +483,22 @@ def health_options():
 
 @app.get("/api/health")
 def health():
+    council = council_status()
+    model_ready = text_model_ready("nuvio-core", "free")
     return {
         "status": "ok",
-        "model_ready": bool(resolve_model("nuvio-core", "free")),
-        "models_configured": sum(1 for profile in MODEL_PROFILES if resolve_model(profile["id"], "free")),
+        "model_ready": model_ready,
+        "ai_mode": "multi_model_council" if council["enabled"] else "single_provider",
+        "council_enabled": council["enabled"],
+        "council_provider_count": council["provider_count"],
+        "council_ready": council["ready"],
+        "provider_setup_required": not model_ready,
+        "models_configured": sum(1 for profile in MODEL_PROFILES if text_model_ready(profile["id"], "free")),
         "image_models_configured": sum(1 for profile in MODEL_PROFILES if profile["vision"] and resolve_model(profile["id"], "free")),
         "web_search_ready": bool(BRAVE_KEY),
         "github_public_inspection": True,
         "guest_chat_endpoint": "/api/guest/chat",
-        "version": "0.3.0",
+        "version": "0.4.0",
     }
 
 

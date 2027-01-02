@@ -80,3 +80,8 @@ Never share passwords, API keys or private tokens in chat or source files. Do no
 ## License
 
 All rights reserved unless a license is explicitly added by the project owner.
+
+
+## Council cost limits
+
+When council mode is enabled, anonymous guests are blocked by default. Set `NUVIO_GUEST_COUNCIL=true` only if anonymous visitors are intentionally allowed to spend provider credits. `NUVIO_COUNCIL_DAILY_LIMIT` defaults to 50 runs per UTC day; the count is stored atomically in the SQLite database and survives process restarts when that database is on persistent storage. All workers must share the same persistent database file. If the hosting platform uses separate ephemeral databases per replica, use a shared database or Redis-backed limiter before scaling horizontally. A run with N configured providers can make up to 3N+2 provider requests (drafts, peer reviews, synthesis, audits, final correction). Configure provider-side spending limits too.

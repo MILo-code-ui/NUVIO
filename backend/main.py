@@ -22,6 +22,11 @@ from starlette.middleware.sessions import SessionMiddleware
 
 load_dotenv()
 
+try:
+    from .council_guard import guard_council
+except ImportError:
+    from council_guard import guard_council
+
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = Path(os.getenv("NUVIO_DATABASE", str(APP_DIR / "nuvio.sqlite3")))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -373,7 +378,8 @@ async def request_model(messages, model_id: str, tier: str):
         except ImportError:
             from ai_council import run_council
         try:
-            return await run_council(messages, model_id, tier)
+            return await run_council(messages, model_id, tier,
+                                     build_system_message(model_id)["content"])
         except RuntimeError as exc:
             raise HTTPException(503, str(exc))
     config = resolve_model(model_id, tier)
@@ -628,6 +634,8 @@ async def guest_chat(payload: GuestChatInput):
         messages.append({"role": item["role"], "content": content})
     if not messages or messages[-1]["role"] != "user":
         raise HTTPException(400, "Send a message to start the guest conversation.")
+    if os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true":
+        guard_council(is_guest=True, database_path=DB_PATH)
     answer = await request_model(messages, payload.model_id, "free")
     return {"answer": answer, "model_id": payload.model_id, "tier": "free"}
 
@@ -644,15 +652,20 @@ async def chat(payload: ChatInput, request: Request):
         if not row:
             raise HTTPException(404, "Conversation not found.")
         messages = json.loads(row["messages"])
-        messages.append({"role": "user", "content": payload.message})
+        pending = {"role": "user", "content": payload.message}
+        # A retry after a failed reply must not store the same question twice.
+        if not messages or messages[-1] != pending:
+            messages.append(pending)
 
     with db() as conn:
-            conn.execute(
-                "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
-                (row["title"] if messages[:-1] else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
-            )
+        conn.execute(
+            "UPDATE conversations SET title=?,messages=?,updated_at=? WHERE id=? AND user_id=?",
+            (row["title"] if messages[:-1] else payload.message[:55], json.dumps(messages), int(time.time()*1000), row["id"], user["id"]),
+        )
 
     tier = "premium" if user.get("plan") == "premium" else "free"
+    if os.getenv("NUVIO_COUNCIL_ENABLED", "false").strip().lower() == "true":
+        guard_council(is_guest=False, database_path=DB_PATH)
     answer = await request_model(
         [{"role": m["role"], "content": m["content"]} for m in messages[-24:]],
         payload.model_id,

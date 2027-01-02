@@ -94,5 +94,6 @@ def test_council_selects_a_working_synthesis_lead(monkeypatch):
     answer = asyncio.run(ai_council.run_council(
         [{"role":"user","content":"Test question"}], "nuvio-core", "free"
     ))
-    assert answer == "Final council answer."
+    assert answer.startswith("Final council answer.")
+    assert "2 of 3 models answered (Claude, Gemini)" in answer
     assert synthesis_leads == ["Claude", "Claude"]

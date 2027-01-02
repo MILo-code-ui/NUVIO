@@ -62,6 +62,18 @@ python -m pytest -q
 node --check app.js
 \`\`\`
 
+## Claude-GPT coding team (alpha)
+
+The backend includes an optional, bounded code-generation and independent-review endpoint:
+
+- `GET /api/coding-team/status` reports whether the feature and both providers are configured.
+- `POST /api/coding-team/run` accepts a task and up to six existing source files. Claude proposes complete file contents; GPT independently reviews them; Claude can revise up to three rounds.
+- The endpoint requires a signed-in account and is disabled unless `NUVIO_CODING_TEAM_ENABLED=true`.
+- Configure `NUVIO_CODING_CLAUDE_API_KEY`, `NUVIO_CODING_CLAUDE_MODEL`, `NUVIO_CODING_GPT_API_KEY`, and `NUVIO_CODING_GPT_MODEL` only in private backend environment settings.
+- Inputs are size-limited, common credential patterns are rejected, and each account has a per-process one-hour cooldown.
+
+This is a review/proposal stage only: it does not execute generated code, write to GitHub, create pull requests, merge, deploy, or run continuously in the background. Tests must be run separately and proposed changes must be reviewed before publication. The in-memory cooldown is per process; use a shared rate limiter before multi-worker production deployment.
+
 ## Current limitations
 
 - Guest chat works only when a real model provider is configured.

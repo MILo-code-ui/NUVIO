@@ -129,12 +129,12 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str,
     lead = next(p for p in providers if p["name"] == lead_name)
     synthesis = await _safe_ask(
         lead, "You are NUVIO's synthesis editor. Resolve disagreements using evidence and requirements, "
-        "not popularity. Produce one complete answer; do not claim verification that did not happen.\\n" + policy,
+        "not popularity. Produce one complete answer; do not claim verification that did not happen.\n" + policy,
         f"User request: {question}\nCouncil evidence:\n{evidence}\nWrite the best final answer.")
     if synthesis["status"] != "ok":
         raise RuntimeError("The council could not synthesize its reviewed answers.")
     names = ", ".join(x["provider"] for x in good_drafts)
-    footer = (f"\\n\\n---\\nCouncil: {len(good_drafts)} of {len(providers)} models answered ({names}). "
+    footer = (f"\n\n---\nCouncil: {len(good_drafts)} of {len(providers)} models answered ({names}). "
               f"Combined by {lead_name}.")
     audits = await asyncio.gather(*[
         _safe_ask(p, system, f"Audit this answer for material errors, omissions and unsupported certainty. "
@@ -145,7 +145,7 @@ async def run_council(messages: list[dict[str, Any]], mode_id: str, tier: str,
     valid_audits = [x for x in audits if x["status"] == "ok"]
     if valid_audits:
         final = await _safe_ask(
-            lead, "Apply only valid material corrections. Do not add speculation. Return the final answer only.\\n" + policy,
+            lead, "Apply only valid material corrections. Do not add speculation. Return the final answer only.\n" + policy,
             f"Draft:\n{synthesis['answer']}\nAudit feedback:\n{json.dumps(valid_audits, ensure_ascii=False)[:18000]}")
         if final["status"] == "ok":
             return final["answer"] + footer
